@@ -64,3 +64,12 @@ Lighting Technology is set to **Future** in the place file. Each zone's colour g
 - Ambient raised slightly so it's dark but readable. Two-tone corridor walls, posters, papers, chairs, bins, highlighted generators with hazard stripes, moonlight shaft at the exit.
 - New HUD: round chip, 6 generator pips that light up, battery/stamina bars, round thumb buttons for sprint/flashlight, monster sense meter, tile menu, store with badges.
 - Simulated headlessly against a mock Roblox engine: zero script errors, every button pressed, every game pass and product purchase checked (including duplicate receipts).
+
+## v3 changes (retention + polish)
+
+- Free **Gifts** menu: playtime gifts unlock after 2 to 40 minutes in a session, with a red badge on the tile when one is ready. Claims are checked on the server, so they can't be cheated.
+- Daily login calendar: 7-day streak with a big day-7 reward that pops up when today's reward is waiting.
+- The monster is creepier: one glowing eye and one button eye, a toothy torn grin, stuffing spilling out, and a red gaze light that shows where it's looking. Once all generators are on, a path leads to the exit.
+- Confetti burst on big wins (finishing, escaping, surviving, rebirthing).
+- Reward amounts live in `Config.Rewards` (src/shared/Config.luau). Keep them well below your Robux packs.
+- Re-tested in the headless simulator: zero script errors; gifts can't be claimed early, twice, or with bad input; the daily reward only works once per day.

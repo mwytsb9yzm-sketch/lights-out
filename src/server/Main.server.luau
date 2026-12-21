@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(Server.DataService)
 local Monetization = require(Server.MonetizationService)
+local Rewards = require(Server.RewardsService)
 local MapKit = require(Server.MapKit)
 local LightingKit = require(Server.LightingKit)
 local Facility = require(Server.Facility)
@@ -80,14 +81,14 @@ local stateValue = value("StringValue", "State", "Intermission")
 local timeValue = value("IntValue", "TimeLeft", Config.Intermission)
 local gensValue = value("IntValue", "GeneratorsOn", 0)
 
-local template = Monetization.ExtendTemplate({
+local template = Rewards.ExtendTemplate(Monetization.ExtendTemplate({
 	Coins = 0,
 	Escapes = 0,
 	Rounds = 0,
 	OwnedColors = { ["Warm White"] = true },
 	EquippedColor = "Warm White",
 	ReviveTokens = 0,
-})
+}))
 DataService.Init(Config.DataStore, template, { "Coins", "Escapes" })
 
 local toastAll = function(text: string, color: string)
@@ -423,4 +424,5 @@ MapKit.cameraShot(2, CFrame.lookAt(mid + Vector3.new(-10, 7, -10), mid + Vector3
 MapKit.cameraShot(3, CFrame.lookAt(facility.FarPosition + Vector3.new(0, 6, -20), facility.FarPosition + Vector3.new(0, 4, 0)), CFrame.lookAt(facility.FarPosition + Vector3.new(0, 5, -9), facility.FarPosition + Vector3.new(0, 4, 0)), 3.5, "And whatever you do... don't let it see you.")
 
 Monetization.Init(Config)
+Rewards.Init(Config)
 print("[LightsOut] Server ready")

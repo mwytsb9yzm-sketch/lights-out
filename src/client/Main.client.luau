@@ -13,6 +13,8 @@ local UIKit = require(script.Parent.UIKit)
 local ClientState = require(script.Parent.ClientState)
 local Cinematic = require(script.Parent.Cinematic)
 local Animator = require(script.Parent.Animator)
+local RewardsUI = require(script.Parent.RewardsUI)
+local Guide = require(script.Parent.Guide)
 
 local player = Players.LocalPlayer
 Animator.start()
@@ -373,6 +375,11 @@ end
 stateValue.Changed:Connect(refreshDeadButtons)
 player:GetAttributeChangedSignal("InRound"):Connect(refreshDeadButtons)
 player:GetAttributeChangedSignal("Escaped"):Connect(refreshDeadButtons)
+player:GetAttributeChangedSignal("Escaped"):Connect(function()
+	if player:GetAttribute("Escaped") then
+		UIKit.confetti(70)
+	end
+end)
 ClientState.watch("ReviveTokens", refreshDeadButtons)
 player.CharacterAdded:Connect(function()
 	task.wait(0.2)
@@ -448,6 +455,22 @@ end)
 
 UIKit.tile(menu, "\u{1F6D2}", "Store", "gold", UDim2.new(0, 30, 0.36, 0), store.toggle)
 UIKit.tile(menu, "\u{1F526}", "Light", "accent", UDim2.new(0, 128, 0.36, 0), colors.toggle)
+
+RewardsUI.start(menu, UDim2.new(0, 30, 0.36, 100), "\u{1FA99}")
+
+-- Guide path to the exit only once every generator is running (the reward for
+-- finishing the objective; the maze itself stays unguided and scary).
+task.spawn(function()
+	while true do
+		local target = nil
+		if stateValue.Value == "Playing" and player:GetAttribute("InRound") and gensValue.Value >= Config.Generators then
+			local facility = workspace:FindFirstChild("Facility")
+			target = facility and facility:FindFirstChild("ExitDoor")
+		end
+		Guide.set(target, Color3.fromRGB(120, 255, 150), "\u{1F6AA}")
+		task.wait(0.5)
+	end
+end)
 
 -- Intro
 task.spawn(function()

@@ -50,14 +50,31 @@ local function build(position: Vector3): (Model, Humanoid, BasePart, BasePart)
 	piece("EarR", Ball, Vector3.new(1.4, 1.4, 0.8), CFrame.new(1.5, 6.3, 0), FUR)
 	piece("Muzzle", Ball, Vector3.new(1.8, 1.3, 1.2), CFrame.new(0, 4.1, -1.7), FUR_LIGHT)
 	piece("Stitch", Block, Vector3.new(0.15, 1.2, 0.1), CFrame.new(0, 3.4, -1.95), Color3.fromRGB(20, 10, 10), Enum.Material.SmoothPlastic)
-	for _, x in { -0.75, 0.75 } do
-		local eye = piece("Eye", Ball, Vector3.new(0.6, 0.6, 0.4), CFrame.new(x, 5, -1.75), Color3.fromRGB(255, 20, 20), Enum.Material.Neon)
-		local l = Instance.new("PointLight")
-		l.Color = Color3.fromRGB(255, 30, 30)
-		l.Range = 9
-		l.Brightness = 3
-		l.Parent = eye
+	-- mismatched eyes (one button eye, one glowing) read as "wrong" instantly
+	piece("Eye", Ball, Vector3.new(0.7, 0.7, 0.4), CFrame.new(0.75, 5, -1.75), Color3.fromRGB(255, 20, 20), Enum.Material.Neon)
+	piece("ButtonEye", Enum.PartType.Cylinder, Vector3.new(0.2, 0.8, 0.8), CFrame.new(-0.75, 5, -1.78) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(25, 20, 20), Enum.Material.SmoothPlastic)
+	for _, d in { -1, 1 } do
+		piece("Thread", Block, Vector3.new(0.6, 0.08, 0.05), CFrame.new(-0.75, 5, -1.92) * CFrame.Angles(0, 0, d * 0.8), Color3.fromRGB(200, 190, 170), Enum.Material.SmoothPlastic)
 	end
+	-- torn grin with teeth
+	piece("Mouth", Block, Vector3.new(1.5, 0.35, 0.12), CFrame.new(0, 3.75, -2.25) * CFrame.Angles(0, 0, 0.08), Color3.fromRGB(15, 5, 5), Enum.Material.SmoothPlastic)
+	for i = -2, 2 do
+		piece("Tooth", Block, Vector3.new(0.16, 0.22, 0.08), CFrame.new(i * 0.28, 3.86, -2.3), Color3.fromRGB(235, 225, 200), Enum.Material.SmoothPlastic)
+	end
+	-- stuffing spilling from a torn seam on the belly
+	for i = 1, 4 do
+		piece("Stuffing", Ball, Vector3.new(0.7, 0.6, 0.6), CFrame.new(0.9 + (i % 2) * 0.35, -0.2 - i * 0.3, -1.9), Color3.fromRGB(240, 235, 220), Enum.Material.Fabric)
+	end
+	-- its "gaze": a faint red cone from the head shows where it is looking, so
+	-- players can read danger (and the red light ahead of it in a corridor is terrifying)
+	local gaze = Instance.new("SpotLight")
+	gaze.Color = Color3.fromRGB(255, 40, 40)
+	gaze.Range = 22
+	gaze.Angle = 50
+	gaze.Brightness = 2.5
+	gaze.Face = Enum.NormalId.Front
+	gaze.Shadows = true
+	gaze.Parent = head
 	piece("ArmL", Ball, Vector3.new(1.6, 3.6, 1.6), CFrame.new(-2.6, 0.8, -0.4) * CFrame.Angles(0, 0, -0.5), FUR)
 	piece("ArmR", Ball, Vector3.new(1.6, 3.6, 1.6), CFrame.new(2.6, 0.8, -0.4) * CFrame.Angles(0, 0, 0.5), FUR)
 	piece("LegL", Ball, Vector3.new(1.8, 2.4, 2.2), CFrame.new(-1.3, -2.2, -0.3), FUR)

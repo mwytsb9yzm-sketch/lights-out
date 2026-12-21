@@ -75,6 +75,14 @@ Config.FlashlightColors = {
 	{ Name = "Ghost Violet", Cost = 900, Color = Color3.fromRGB(210, 160, 255) },
 }
 
+-- Free rewards (RewardsService): playtime gifts this session + 7-day login streak.
+-- Keep these well below the Robux packs so paying still feels worth it.
+Config.Rewards = {
+	Currency = "Coins",
+	Playtime = { { Minutes = 3, Amount = 30 }, { Minutes = 8, Amount = 60 }, { Minutes = 15, Amount = 100 }, { Minutes = 25, Amount = 150 }, { Minutes = 40, Amount = 250 } },
+	Daily = { 30, 50, 70, 100, 130, 170, 350 },
+}
+
 return Config
 ]]></string>
         </Properties>
@@ -890,6 +898,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(Server.DataService)
 local Monetization = require(Server.MonetizationService)
+local Rewards = require(Server.RewardsService)
 local MapKit = require(Server.MapKit)
 local LightingKit = require(Server.LightingKit)
 local Facility = require(Server.Facility)
@@ -961,14 +970,14 @@ local stateValue = value("StringValue", "State", "Intermission")
 local timeValue = value("IntValue", "TimeLeft", Config.Intermission)
 local gensValue = value("IntValue", "GeneratorsOn", 0)
 
-local template = Monetization.ExtendTemplate({
+local template = Rewards.ExtendTemplate(Monetization.ExtendTemplate({
 	Coins = 0,
 	Escapes = 0,
 	Rounds = 0,
 	OwnedColors = { ["Warm White"] = true },
 	EquippedColor = "Warm White",
 	ReviveTokens = 0,
-})
+}))
 DataService.Init(Config.DataStore, template, { "Coins", "Escapes" })
 
 local toastAll = function(text: string, color: string)
@@ -1304,6 +1313,7 @@ MapKit.cameraShot(2, CFrame.lookAt(mid + Vector3.new(-10, 7, -10), mid + Vector3
 MapKit.cameraShot(3, CFrame.lookAt(facility.FarPosition + Vector3.new(0, 6, -20), facility.FarPosition + Vector3.new(0, 4, 0)), CFrame.lookAt(facility.FarPosition + Vector3.new(0, 5, -9), facility.FarPosition + Vector3.new(0, 4, 0)), 3.5, "And whatever you do... don't let it see you.")
 
 Monetization.Init(Config)
+Rewards.Init(Config)
 print("[LightsOut] Server ready")
 ]]></string>
         </Properties>
@@ -1864,14 +1874,31 @@ local function build(position: Vector3): (Model, Humanoid, BasePart, BasePart)
 	piece("EarR", Ball, Vector3.new(1.4, 1.4, 0.8), CFrame.new(1.5, 6.3, 0), FUR)
 	piece("Muzzle", Ball, Vector3.new(1.8, 1.3, 1.2), CFrame.new(0, 4.1, -1.7), FUR_LIGHT)
 	piece("Stitch", Block, Vector3.new(0.15, 1.2, 0.1), CFrame.new(0, 3.4, -1.95), Color3.fromRGB(20, 10, 10), Enum.Material.SmoothPlastic)
-	for _, x in { -0.75, 0.75 } do
-		local eye = piece("Eye", Ball, Vector3.new(0.6, 0.6, 0.4), CFrame.new(x, 5, -1.75), Color3.fromRGB(255, 20, 20), Enum.Material.Neon)
-		local l = Instance.new("PointLight")
-		l.Color = Color3.fromRGB(255, 30, 30)
-		l.Range = 9
-		l.Brightness = 3
-		l.Parent = eye
+	-- mismatched eyes (one button eye, one glowing) read as "wrong" instantly
+	piece("Eye", Ball, Vector3.new(0.7, 0.7, 0.4), CFrame.new(0.75, 5, -1.75), Color3.fromRGB(255, 20, 20), Enum.Material.Neon)
+	piece("ButtonEye", Enum.PartType.Cylinder, Vector3.new(0.2, 0.8, 0.8), CFrame.new(-0.75, 5, -1.78) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(25, 20, 20), Enum.Material.SmoothPlastic)
+	for _, d in { -1, 1 } do
+		piece("Thread", Block, Vector3.new(0.6, 0.08, 0.05), CFrame.new(-0.75, 5, -1.92) * CFrame.Angles(0, 0, d * 0.8), Color3.fromRGB(200, 190, 170), Enum.Material.SmoothPlastic)
 	end
+	-- torn grin with teeth
+	piece("Mouth", Block, Vector3.new(1.5, 0.35, 0.12), CFrame.new(0, 3.75, -2.25) * CFrame.Angles(0, 0, 0.08), Color3.fromRGB(15, 5, 5), Enum.Material.SmoothPlastic)
+	for i = -2, 2 do
+		piece("Tooth", Block, Vector3.new(0.16, 0.22, 0.08), CFrame.new(i * 0.28, 3.86, -2.3), Color3.fromRGB(235, 225, 200), Enum.Material.SmoothPlastic)
+	end
+	-- stuffing spilling from a torn seam on the belly
+	for i = 1, 4 do
+		piece("Stuffing", Ball, Vector3.new(0.7, 0.6, 0.6), CFrame.new(0.9 + (i % 2) * 0.35, -0.2 - i * 0.3, -1.9), Color3.fromRGB(240, 235, 220), Enum.Material.Fabric)
+	end
+	-- its "gaze": a faint red cone from the head shows where it is looking, so
+	-- players can read danger (and the red light ahead of it in a corridor is terrifying)
+	local gaze = Instance.new("SpotLight")
+	gaze.Color = Color3.fromRGB(255, 40, 40)
+	gaze.Range = 22
+	gaze.Angle = 50
+	gaze.Brightness = 2.5
+	gaze.Face = Enum.NormalId.Front
+	gaze.Shadows = true
+	gaze.Parent = head
 	piece("ArmL", Ball, Vector3.new(1.6, 3.6, 1.6), CFrame.new(-2.6, 0.8, -0.4) * CFrame.Angles(0, 0, -0.5), FUR)
 	piece("ArmR", Ball, Vector3.new(1.6, 3.6, 1.6), CFrame.new(2.6, 0.8, -0.4) * CFrame.Angles(0, 0, 0.5), FUR)
 	piece("LegL", Ball, Vector3.new(1.8, 2.4, 2.2), CFrame.new(-1.3, -2.2, -0.3), FUR)
@@ -2045,26 +2072,161 @@ return Monster
 ]]></string>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="15">
+        <Properties>
+          <string name="Name">RewardsService</string>
+          <string name="Source"><![CDATA[-- RewardsService: free rewards that bring players back and keep them playing.
+--   * Playtime gifts: unlock after N minutes in this session (claim in the Gifts menu).
+--   * Daily login streak: a 7-day calendar; missing a day resets it.
+-- Everything is validated on the server (the client only shows timers).
+--
+-- Config (per game):
+--   Rewards = {
+--     Currency = "Coins",                       -- data key the amounts go to
+--     Playtime = { { Minutes = 2, Amount = 50 }, { Minutes = 10, Boost = "Coins2x", Seconds = 300 }, ... },
+--     Daily = { 100, 150, 200, 300, 400, 500, 1000 }, -- or nil to disable
+--   }
+local Players = game:GetService("Players")
+
+local Net = require(game:GetService("ReplicatedStorage").Shared.Net)
+local DataService = require(script.Parent.DataService)
+local Monetization = require(script.Parent.MonetizationService)
+
+local Rewards = {}
+
+local cfg: any = nil
+local claimed: { [Player]: { [number]: boolean } } = {}
+
+function Rewards.ExtendTemplate(template)
+	template.LoginDay = template.LoginDay or 0
+	template.LoginStreak = template.LoginStreak or 0
+	return template
+end
+
+local function today(): number
+	return math.floor(os.time() / 86400)
+end
+
+local function grant(player: Player, reward): string
+	if reward.Boost then
+		Monetization.AddBoost(player, reward.Boost, reward.Seconds or 300)
+		return string.format("%d min boost!", math.floor((reward.Seconds or 300) / 60))
+	end
+	DataService.Increment(player, cfg.Currency, reward.Amount or 0)
+	return "+" .. tostring(reward.Amount or 0)
+end
+
+-- Login state for the client: LoginClaimable (bool) and LoginStreak (the day it would be)
+local function refreshLogin(player: Player)
+	local data = DataService.Get(player)
+	if not data or not cfg.Daily then
+		return
+	end
+	local d = today()
+	local claimable = data.LoginDay ~= d
+	local nextStreak = (data.LoginDay == d - 1) and data.LoginStreak + 1 or 1
+	if not claimable then
+		nextStreak = data.LoginStreak
+	end
+	if nextStreak > #cfg.Daily then
+		nextStreak = 1
+	end
+	player:SetAttribute("LoginClaimable", claimable)
+	player:SetAttribute("LoginDayIndex", nextStreak)
+end
+
+local function setup(player: Player)
+	player:SetAttribute("JoinTime", os.time())
+	claimed[player] = {}
+	task.spawn(function()
+		DataService.WaitFor(player, 30)
+		refreshLogin(player)
+	end)
+end
+
+function Rewards.Init(gameConfig)
+	cfg = gameConfig.Rewards
+	assert(cfg and cfg.Currency, "Config.Rewards.Currency is required")
+	cfg.Playtime = cfg.Playtime or {}
+
+	Net.func("ClaimPlaytime").OnServerInvoke = function(player: Player, index: any)
+		if typeof(index) ~= "number" then
+			return false, "Bad request"
+		end
+		local reward = cfg.Playtime[index]
+		local mine = claimed[player]
+		if not reward or not mine then
+			return false, "Unknown gift"
+		end
+		if mine[index] then
+			return false, "Already claimed"
+		end
+		local joined = player:GetAttribute("JoinTime") or os.time()
+		if os.time() - joined < reward.Minutes * 60 - 2 then
+			return false, "Not ready yet"
+		end
+		if not DataService.Get(player) then
+			return false, "Data still loading"
+		end
+		mine[index] = true
+		player:SetAttribute("Gift_" .. index, true)
+		return true, "Gift opened: " .. grant(player, reward)
+	end
+
+	Net.func("ClaimLogin").OnServerInvoke = function(player: Player)
+		local data = DataService.Get(player)
+		if not cfg.Daily or not data then
+			return false, "Not available"
+		end
+		local d = today()
+		if data.LoginDay == d then
+			return false, "Come back tomorrow!"
+		end
+		local streak = (data.LoginDay == d - 1) and data.LoginStreak + 1 or 1
+		if streak > #cfg.Daily then
+			streak = 1
+		end
+		DataService.Set(player, "LoginStreak", streak)
+		DataService.Set(player, "LoginDay", d)
+		local amount = cfg.Daily[streak]
+		DataService.Increment(player, cfg.Currency, amount)
+		refreshLogin(player)
+		return true, string.format("Day %d reward: +%d!", streak, amount)
+	end
+
+	Players.PlayerAdded:Connect(setup)
+	for _, p in Players:GetPlayers() do
+		setup(p)
+	end
+	Players.PlayerRemoving:Connect(function(p)
+		claimed[p] = nil
+	end)
+end
+
+return Rewards
+]]></string>
+        </Properties>
+      </Item>
     </Item>
   </Item>
-  <Item class="SoundService" referent="15">
+  <Item class="SoundService" referent="16">
     <Properties>
       <string name="Name">SoundService</string>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="16">
+  <Item class="StarterPlayer" referent="17">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="17">
+    <Item class="StarterPlayerScripts" referent="18">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="18">
+      <Item class="Folder" referent="19">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="ModuleScript" referent="19">
+        <Item class="ModuleScript" referent="20">
           <Properties>
             <string name="Name">Animator</string>
             <string name="Source"><![CDATA[-- Animator: runs moving / spinning / bobbing parts on the client.
@@ -2156,7 +2318,7 @@ return Animator
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="20">
+        <Item class="ModuleScript" referent="21">
           <Properties>
             <string name="Name">Cinematic</string>
             <string name="Source"><![CDATA[-- Cinematic: the film tricks on the client.
@@ -2348,7 +2510,7 @@ return Cinematic
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="21">
+        <Item class="ModuleScript" referent="22">
           <Properties>
             <string name="Name">ClientState</string>
             <string name="Source"><![CDATA[-- ClientState: local mirror of this player's saved data, kept in sync by the server.
@@ -2424,7 +2586,140 @@ return ClientState
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="22">
+        <Item class="ModuleScript" referent="23">
+          <Properties>
+            <string name="Name">Guide</string>
+            <string name="Source"><![CDATA[-- Guide: a glowing path from the player to "where to go next", plus a bouncing
+-- marker over the target. New players who don't know what to do leave within
+-- a minute; a leading line answers the question without any text.
+--
+-- Guide.set(target: BasePart?, color: Color3?) points at a part (nil hides it).
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Guide = {}
+
+local player = Players.LocalPlayer
+local beam: Beam? = nil
+local a0: Attachment? = nil
+local a1: Attachment? = nil
+local marker: BillboardGui? = nil
+local markerLabel: TextLabel? = nil
+local current: BasePart? = nil
+
+local function ensure()
+	if beam then
+		return
+	end
+	local b = Instance.new("Beam")
+	b.Name = "GuideBeam"
+	b.FaceCamera = true
+	b.Width0 = 0.6
+	b.Width1 = 0.6
+	b.LightEmission = 1
+	b.LightInfluence = 0
+	b.Segments = 20
+	b.CurveSize0 = 0
+	b.CurveSize1 = 0
+	-- dashes: a gradient that repeats along the beam reads like a moving path
+	b.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.08, 0.25),
+		NumberSequenceKeypoint.new(0.9, 0.25),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	beam = b
+
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "GuideMarker"
+	gui.AlwaysOnTop = true
+	gui.Size = UDim2.fromOffset(70, 70)
+	gui.StudsOffset = Vector3.new(0, 5, 0)
+	gui.LightInfluence = 0
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size = UDim2.fromScale(1, 1)
+	l.Text = "\u{2B07}\u{FE0F}"
+	l.TextScaled = true
+	l.Font = Enum.Font.FredokaOne
+	l.TextColor3 = Color3.new(1, 1, 1)
+	l.Parent = gui
+	marker = gui
+	markerLabel = l
+
+	RunService.RenderStepped:Connect(function()
+		if marker and marker.Enabled and current then
+			marker.StudsOffset = Vector3.new(0, 5 + math.abs(math.sin(os.clock() * 4)) * 1.5, 0)
+		end
+	end)
+end
+
+local function attach()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not beam then
+		return false
+	end
+	if not a0 or a0.Parent ~= root then
+		a0 = Instance.new("Attachment")
+		a0.Name = "GuideFrom"
+		a0.Position = Vector3.new(0, -2.4, 0)
+		a0.Parent = root
+	end
+	beam.Attachment0 = a0
+	-- live outside the character so dying/respawning never destroys the beam
+	if beam.Parent ~= workspace.CurrentCamera then
+		beam.Parent = workspace.CurrentCamera
+	end
+	return true
+end
+
+function Guide.set(target: BasePart?, color: Color3?, icon: string?)
+	ensure()
+	local b = beam :: Beam
+	local m = marker :: BillboardGui
+	if target == current and target ~= nil then
+		return
+	end
+	current = target
+	if not target or not attach() then
+		b.Enabled = false
+		m.Enabled = false
+		return
+	end
+	if a1 then
+		a1:Destroy()
+	end
+	a1 = Instance.new("Attachment")
+	a1.Name = "GuideTo"
+	a1.Parent = target
+	b.Attachment1 = a1
+	local c = color or Color3.fromRGB(255, 230, 120)
+	b.Color = ColorSequence.new(c)
+	b.Enabled = true
+	m.Adornee = target
+	m.Parent = player:WaitForChild("PlayerGui")
+	m.Enabled = true
+	if markerLabel then
+		markerLabel.Text = icon or "\u{2B07}\u{FE0F}"
+	end
+end
+
+-- Re-attach after respawn
+player.CharacterAdded:Connect(function()
+	local t = current
+	current = nil
+	task.wait(0.5)
+	if t and t.Parent then
+		Guide.set(t)
+	end
+end)
+
+return Guide
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="LocalScript" referent="24">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[-- Lights Out — client: flashlight, sprint, dread effects, jumpscare, HUD, shop.
@@ -2442,6 +2737,8 @@ local UIKit = require(script.Parent.UIKit)
 local ClientState = require(script.Parent.ClientState)
 local Cinematic = require(script.Parent.Cinematic)
 local Animator = require(script.Parent.Animator)
+local RewardsUI = require(script.Parent.RewardsUI)
+local Guide = require(script.Parent.Guide)
 
 local player = Players.LocalPlayer
 Animator.start()
@@ -2802,6 +3099,11 @@ end
 stateValue.Changed:Connect(refreshDeadButtons)
 player:GetAttributeChangedSignal("InRound"):Connect(refreshDeadButtons)
 player:GetAttributeChangedSignal("Escaped"):Connect(refreshDeadButtons)
+player:GetAttributeChangedSignal("Escaped"):Connect(function()
+	if player:GetAttribute("Escaped") then
+		UIKit.confetti(70)
+	end
+end)
 ClientState.watch("ReviveTokens", refreshDeadButtons)
 player.CharacterAdded:Connect(function()
 	task.wait(0.2)
@@ -2878,6 +3180,22 @@ end)
 UIKit.tile(menu, "\u{1F6D2}", "Store", "gold", UDim2.new(0, 30, 0.36, 0), store.toggle)
 UIKit.tile(menu, "\u{1F526}", "Light", "accent", UDim2.new(0, 128, 0.36, 0), colors.toggle)
 
+RewardsUI.start(menu, UDim2.new(0, 30, 0.36, 100), "\u{1FA99}")
+
+-- Guide path to the exit only once every generator is running (the reward for
+-- finishing the objective; the maze itself stays unguided and scary).
+task.spawn(function()
+	while true do
+		local target = nil
+		if stateValue.Value == "Playing" and player:GetAttribute("InRound") and gensValue.Value >= Config.Generators then
+			local facility = workspace:FindFirstChild("Facility")
+			target = facility and facility:FindFirstChild("ExitDoor")
+		end
+		Guide.set(target, Color3.fromRGB(120, 255, 150), "\u{1F6AA}")
+		task.wait(0.5)
+	end
+end)
+
 -- Intro
 task.spawn(function()
 	ClientState.waitLoaded()
@@ -2888,7 +3206,180 @@ end)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="23">
+        <Item class="ModuleScript" referent="25">
+          <Properties>
+            <string name="Name">RewardsUI</string>
+            <string name="Source"><![CDATA[-- RewardsUI: the Gifts menu (playtime gifts) and the daily login calendar.
+-- A red badge on the Gifts tile shows how many gifts are ready, which is what
+-- pulls players back into the menu (and keeps them in the game a bit longer).
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Format = require(ReplicatedStorage.Shared.Format)
+local UIKit = require(script.Parent.UIKit)
+
+local RewardsUI = {}
+
+local player = Players.LocalPlayer
+
+local function rewardText(r, icon: string): string
+	if r.Boost then
+		return "\u{26A1} " .. math.floor((r.Seconds or 300) / 60) .. " min 2x"
+	end
+	return icon .. " " .. Format.short(r.Amount or 0)
+end
+
+local function badge(parent: GuiObject): (TextLabel)
+	local b = UIKit.label(parent, "", {
+		Size = UDim2.fromOffset(30, 30),
+		Position = UDim2.new(1, -18, 0, -12),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Color3.fromRGB(235, 50, 60),
+		ZIndex = 8,
+		Visible = false,
+		MaxText = 20,
+	}, 0)
+	UIKit.corner(b, 15)
+	UIKit.stroke(b, Color3.new(1, 1, 1), 2)
+	return b
+end
+
+-- menu: the Menus ScreenGui; position: where the Gifts tile goes; icon: currency emoji
+function RewardsUI.start(menu: ScreenGui, position: UDim2, icon: string)
+	local cfg = Config.Rewards
+	if not cfg then
+		return
+	end
+	local gifts = UIKit.panel(menu, "Gifts", UDim2.fromOffset(720, 480), Vector2.new(200, 240), "\u{1F381}")
+	local tile = UIKit.tile(menu, "\u{1F381}", "Gifts", "good", position, gifts.toggle)
+	local tileBadge = badge(tile)
+
+	local cards = {}
+	local function rebuild()
+		for _, c in gifts.Content:GetChildren() do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+		cards = {}
+		for i, r in cfg.Playtime do
+			local card = UIKit.card(gifts.Content, {
+				Title = rewardText(r, icon),
+				Desc = r.Minutes .. " min of play",
+				Price = "...",
+				Color = r.Boost and "gold" or "good",
+				Icon = r.Boost and "\u{26A1}" or "\u{1F381}",
+				Order = i,
+				State = "locked",
+				OnBuy = function()
+					local ok, msg = Net.func("ClaimPlaytime"):InvokeServer(i)
+					UIKit.toast(msg or "", ok and "gold" or "bad")
+				end,
+			})
+			cards[i] = card
+		end
+	end
+	rebuild()
+
+	-- live timers (once a second)
+	task.spawn(function()
+		while true do
+			local joined = player:GetAttribute("JoinTime") or os.time()
+			local played = os.time() - joined
+			local ready = 0
+			for i, r in cfg.Playtime do
+				local card = cards[i]
+				local button = card and card.Button
+				if button then
+					local done = player:GetAttribute("Gift_" .. i) == true
+					local left = r.Minutes * 60 - played
+					if done then
+						button.Text = "OPENED"
+						UIKit.setButtonColor(button, "disabled")
+					elseif left <= 0 then
+						ready += 1
+						button.Text = "CLAIM!"
+						UIKit.setButtonColor(button, "good")
+					else
+						button.Text = "\u{23F3} " .. Format.time(left)
+						UIKit.setButtonColor(button, "disabled")
+					end
+				end
+			end
+			tileBadge.Visible = ready > 0
+			tileBadge.Text = tostring(ready)
+			task.wait(1)
+		end
+	end)
+
+	-- Daily login calendar: pops up once when today's reward is waiting
+	if not cfg.Daily then
+		return
+	end
+	local daily = UIKit.panel(menu, "Daily Reward", UDim2.fromOffset(760, 380), nil, "\u{1F4C5}")
+	local row = UIKit.frame(daily.Content, { Size = UDim2.new(1, -10, 0, 150), BackgroundTransparency = 1, ZIndex = 12, LayoutOrder = 1 })
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Padding = UDim.new(0, 8)
+	layout.Parent = row
+	local dayFrames = {}
+	for d, amount in cfg.Daily do
+		local f = UIKit.frame(row, { Size = UDim2.fromOffset(88, 140), BackgroundColor3 = UIKit.Theme.Dark, LayoutOrder = d, ZIndex = 12 })
+		UIKit.corner(f, 14)
+		UIKit.stroke(f, UIKit.Theme.Muted, 2)
+		UIKit.label(f, "Day " .. d, { Size = UDim2.new(1, -8, 0, 26), Position = UDim2.fromOffset(4, 6), ZIndex = 13, MaxText = 20 }, 1)
+		UIKit.label(f, d == #cfg.Daily and "\u{1F48E}" or icon, { Size = UDim2.new(1, -20, 0, 50), Position = UDim2.fromOffset(10, 36), ZIndex = 13, MaxText = 44 }, 0)
+		UIKit.label(f, Format.short(amount), { Size = UDim2.new(1, -8, 0, 28), Position = UDim2.fromOffset(4, 98), ZIndex = 13, TextColor3 = UIKit.Theme.Gold, MaxText = 24 }, 2)
+		dayFrames[d] = f
+	end
+	local claimButton = UIKit.button(daily.Content, "\u{1F381} CLAIM", "good", function()
+		local ok, msg = Net.func("ClaimLogin"):InvokeServer()
+		UIKit.toast(msg or "", ok and "gold" or "bad")
+		if ok then
+			UIKit.sound("ping", 0.6, 0.9)
+			daily.close()
+		end
+	end, { Size = UDim2.new(1, -20, 0, 66), ZIndex = 12, LayoutOrder = 2 }, 30)
+
+	local function refreshDaily()
+		local idx = player:GetAttribute("LoginDayIndex") or 1
+		local claimable = player:GetAttribute("LoginClaimable") == true
+		for d, f in dayFrames do
+			local st = f:FindFirstChildOfClass("UIStroke")
+			local isToday = d == idx
+			local past = d < idx or (isToday and not claimable)
+			f.BackgroundColor3 = isToday and UIKit.Theme.Good:Lerp(UIKit.Theme.Dark, 0.55) or (past and UIKit.Theme.Dark:Lerp(Color3.new(0, 0, 0), 0.3) or UIKit.Theme.Dark)
+			if st then
+				st.Color = isToday and UIKit.Theme.Good or UIKit.Theme.Muted
+				st.Thickness = isToday and 4 or 2
+			end
+			f.BackgroundTransparency = past and not isToday and 0.4 or 0
+		end
+		claimButton.Text = claimable and "\u{1F381} CLAIM" or "Come back tomorrow!"
+		UIKit.setButtonColor(claimButton, claimable and "good" or "disabled")
+	end
+	player:GetAttributeChangedSignal("LoginDayIndex"):Connect(refreshDaily)
+	player:GetAttributeChangedSignal("LoginClaimable"):Connect(function()
+		refreshDaily()
+		if player:GetAttribute("LoginClaimable") then
+			task.delay(4, daily.open) -- after the intro, not over it
+		end
+	end)
+	refreshDaily()
+	if player:GetAttribute("LoginClaimable") then
+		task.delay(4, daily.open)
+	end
+end
+
+return RewardsUI
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="26">
           <Properties>
             <string name="Name">UIKit</string>
             <string name="Source"><![CDATA[-- UIKit v2: polished, responsive game UI built from code.
@@ -3410,6 +3901,39 @@ Net.event("Toast").OnClientEvent:Connect(function(text, c)
 	UIKit.toast(text, c)
 end)
 
+-- Confetti burst for big moments (win, escape, rebirth). Pure UI, ~1.5s, cleans itself up.
+local CONFETTI = { Color3.fromRGB(255, 90, 110), Color3.fromRGB(255, 210, 70), Color3.fromRGB(90, 220, 255), Color3.fromRGB(120, 255, 140), Color3.fromRGB(200, 120, 255) }
+function UIKit.confetti(count: number?)
+	local screen = UIKit.screen("Confetti", 70)
+	for _ = 1, count or 60 do
+		local w = math.random(8, 16)
+		local piece = UIKit.frame(screen, {
+			Size = UDim2.fromOffset(w, math.floor(w * 0.6)),
+			Position = UDim2.new(0.5, math.random(-60, 60), 0.55, 0),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = CONFETTI[math.random(1, #CONFETTI)],
+			Rotation = math.random(0, 360),
+		})
+		local up = TweenService:Create(piece, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.new(math.random(5, 95) / 100, 0, math.random(5, 35) / 100, 0),
+			Rotation = piece.Rotation + math.random(-180, 180),
+		})
+		up:Play()
+		task.delay(0.5, function()
+			local down = TweenService:Create(piece, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = piece.Position + UDim2.fromScale(math.random(-10, 10) / 100, 0.75),
+				Rotation = piece.Rotation + math.random(-360, 360),
+				BackgroundTransparency = 1,
+			})
+			down:Play()
+			task.delay(1.15, function()
+				piece:Destroy()
+			end)
+		end)
+	end
+	UIKit.sound("ping", 0.5, 1.3)
+end
+
 -- Panels -------------------------------------------------------------------------
 local openPanel: any = nil
 
@@ -3636,7 +4160,7 @@ return UIKit
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="24">
+  <Item class="Workspace" referent="27">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="NeedsPivotMigration">false</bool>
