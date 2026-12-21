@@ -10,6 +10,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(Server.DataService)
 local Monetization = require(Server.MonetizationService)
 local Rewards = require(Server.RewardsService)
+local Launch = require(Server.LaunchService)
 local MapKit = require(Server.MapKit)
 local LightingKit = require(Server.LightingKit)
 local Facility = require(Server.Facility)
@@ -81,14 +82,14 @@ local stateValue = value("StringValue", "State", "Intermission")
 local timeValue = value("IntValue", "TimeLeft", Config.Intermission)
 local gensValue = value("IntValue", "GeneratorsOn", 0)
 
-local template = Rewards.ExtendTemplate(Monetization.ExtendTemplate({
+local template = Launch.ExtendTemplate(Rewards.ExtendTemplate(Monetization.ExtendTemplate({
 	Coins = 0,
 	Escapes = 0,
 	Rounds = 0,
 	OwnedColors = { ["Warm White"] = true },
 	EquippedColor = "Warm White",
 	ReviveTokens = 0,
-}))
+})))
 DataService.Init(Config.DataStore, template, { "Coins", "Escapes" })
 
 local toastAll = function(text: string, color: string)
@@ -117,6 +118,9 @@ local playerLocker: { [Player]: BasePart } = {}
 
 local function setInRound(player: Player, inRound: boolean)
 	player:SetAttribute("InRound", inRound)
+	if inRound then
+		Launch.funnel(player, 3, "Played a round")
+	end
 end
 
 local function leaveLocker(player: Player)
@@ -183,6 +187,8 @@ local function hookFacility()
 			end
 			gensValue.Value += 1
 			award(player, Config.GeneratorCoins, "Generator repaired")
+			Launch.badge(player, "Generator")
+			Launch.funnel(player, 4, "Repaired a generator")
 			toastAll("Generator " .. gensValue.Value .. "/" .. #facility.Generators .. " is running", "good")
 			if gensValue.Value >= #facility.Generators then
 				TweenService:Create(facility.ExitDoor, TweenInfo.new(2.5), { CFrame = facility.ExitDoor.CFrame + Vector3.new(0, 11, 0) }):Play()
@@ -202,6 +208,8 @@ local function hookFacility()
 			setInRound(player, false)
 			player:SetAttribute("Escaped", true)
 			DataService.Increment(player, "Escapes", 1)
+			Launch.badge(player, "Escaped")
+			Launch.funnel(player, 5, "Escaped")
 			award(player, Config.EscapeCoins, "You escaped!")
 		end
 	end)
@@ -425,4 +433,5 @@ MapKit.cameraShot(3, CFrame.lookAt(facility.FarPosition + Vector3.new(0, 6, -20)
 
 Monetization.Init(Config)
 Rewards.Init(Config)
+Launch.Init(Config)
 print("[LightsOut] Server ready")

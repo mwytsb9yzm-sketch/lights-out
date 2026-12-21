@@ -15,6 +15,7 @@ local Cinematic = require(script.Parent.Cinematic)
 local Animator = require(script.Parent.Animator)
 local RewardsUI = require(script.Parent.RewardsUI)
 local Guide = require(script.Parent.Guide)
+local SettingsUI = require(script.Parent.SettingsUI)
 
 local player = Players.LocalPlayer
 Animator.start()
@@ -456,6 +457,7 @@ end)
 UIKit.tile(menu, "\u{1F6D2}", "Store", "gold", UDim2.new(0, 30, 0.36, 0), store.toggle)
 UIKit.tile(menu, "\u{1F526}", "Light", "accent", UDim2.new(0, 128, 0.36, 0), colors.toggle)
 
+SettingsUI.start(menu)
 RewardsUI.start(menu, UDim2.new(0, 30, 0.36, 100), "\u{1FA99}")
 
 -- Guide path to the exit only once every generator is running (the reward for
