@@ -84,6 +84,8 @@ end
 local function lamp(pos: Vector3, color: Color3, brightness: number, flicker: boolean, parent: Instance): PointLight
 	local fixture = MapKit.part({ Size = Vector3.new(3, 0.4, 1.2), Position = pos, Color = color, Material = Enum.Material.Neon, CanCollide = false, Parent = parent })
 	fixture.CastShadow = false
+	-- housing around the tube so the lamp reads as a real ceiling fixture
+	MapKit.part({ Size = Vector3.new(3.6, 0.3, 1.8), Position = pos + Vector3.new(0, 0.3, 0), Color = Color3.fromRGB(40, 40, 42), Material = Enum.Material.Metal, CanCollide = false, CastShadow = false, Parent = parent })
 	local l = MapKit.light(fixture, "Point", color, brightness, 26) :: PointLight
 	if flicker then
 		CollectionService:AddTag(fixture, "Flicker")
@@ -121,6 +123,12 @@ local function generator(pos: Vector3, parent: Instance, index: number)
 	MapKit.part({ Size = Vector3.new(1, 3, 1), Position = pos + Vector3.new(-1.6, 5.2, 0), Color = Color3.fromRGB(50, 50, 50), Material = Enum.Material.Metal, Parent = m })
 	local lightPart = MapKit.part({ Name = "Indicator", Size = Vector3.new(1.4, 1.4, 1.4), Shape = Enum.PartType.Ball, Position = pos + Vector3.new(1.2, 4.6, 0), Color = Color3.fromRGB(255, 50, 50), Material = Enum.Material.Neon, CanCollide = false, Parent = m })
 	MapKit.light(lightPart, "Point", Color3.fromRGB(255, 50, 50), 2, 12)
+	-- hazard stripes + cables make the objective readable from across a room
+	for i = -2, 2 do
+		MapKit.part({ Size = Vector3.new(0.6, 0.06, 3.6), CFrame = CFrame.new(pos + Vector3.new(i * 1.1, 0.03, 0)) * CFrame.Angles(0, math.rad(35), 0), Color = i % 2 == 0 and Color3.fromRGB(240, 190, 40) or Color3.fromRGB(25, 25, 25), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = m })
+	end
+	MapKit.part({ Size = Vector3.new(0.35, 0.35, 7), Position = pos + Vector3.new(2.2, 0.2, 4.5), Color = Color3.fromRGB(20, 20, 20), Material = Enum.Material.Rubber, CanCollide = false, Parent = m })
+	MapKit.highlight(m, Color3.fromRGB(255, 70, 60), 1)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Repair"
 	prompt.ObjectText = "Generator"
@@ -155,7 +163,9 @@ function Facility.build(seed: number)
 		local s = along == "X" and Vector3.new(CELL + 1, WALL_H, 1) or Vector3.new(1, WALL_H, CELL + 1)
 		local w = MapKit.part({ Size = s, Position = pos + Vector3.new(0, WALL_H / 2, 0), Color = WALL_COLOR, Material = Enum.Material.Plaster, Parent = wallFolder })
 		-- dado rail stripe: the school look
-		MapKit.part({ Size = s + Vector3.new(0.1, -WALL_H + 0.5, 0.1), Position = pos + Vector3.new(0, 3.5, 0), Color = Color3.fromRGB(90, 60, 50), Material = Enum.Material.Wood, CanCollide = false, Parent = wallFolder })
+		MapKit.part({ Size = s + Vector3.new(0.1, -WALL_H + 0.5, 0.1), Position = pos + Vector3.new(0, 3.5, 0), Color = Color3.fromRGB(90, 60, 50), Material = Enum.Material.Wood, CanCollide = false, CastShadow = false, Parent = wallFolder })
+		-- lower wall paint (two-tone school corridor)
+		MapKit.part({ Size = s + Vector3.new(0.06, -WALL_H + 3.2, 0.06), Position = pos + Vector3.new(0, 1.6, 0), Color = Color3.fromRGB(70, 95, 90), Material = Enum.Material.SmoothPlastic, CanCollide = false, CastShadow = false, Parent = wallFolder })
 		return w
 	end
 	for x = 1, N do
@@ -184,6 +194,7 @@ function Facility.build(seed: number)
 			local red = rng:NextNumber() < 0.17
 			local l = lamp(p + Vector3.new(0, WALL_H - 0.3, 0), red and Color3.fromRGB(255, 40, 40) or Color3.fromRGB(255, 225, 170), red and 1.6 or 0.9, not red, lampFolder)
 			l.Enabled = red
+			l.Shadows = red and i % 4 == 0
 			if not red then
 				(l.Parent :: BasePart).Color = Color3.fromRGB(60, 55, 45)
 			end
@@ -212,6 +223,34 @@ function Facility.build(seed: number)
 					end
 				end
 			end
+		end
+	end
+
+	-- story props: posters, papers, toppled chairs, a few bins. Small, no shadows.
+	local POSTERS = { "STAY QUIET", "NO RUNNING", "LIGHTS OUT 9PM", "MISSING: MR. HALE", "SCIENCE FAIR", "BE KIND", "DON'T LOOK BACK" }
+	local POSTER_COLORS = { Color3.fromRGB(200, 60, 50), Color3.fromRGB(60, 120, 190), Color3.fromRGB(230, 190, 70), Color3.fromRGB(80, 160, 90), Color3.fromRGB(210, 200, 180) }
+	for _, w in wallFolder:GetChildren() do
+		if w:IsA("BasePart") and w.Size.Y >= WALL_H - 0.1 and rng:NextNumber() < 0.16 then
+			local alongX = w.Size.X > w.Size.Z
+			local side = rng:NextNumber() < 0.5 and -1 or 1
+			local offset = alongX and Vector3.new(rng:NextNumber(-6, 6), 1.5, side * 0.56) or Vector3.new(side * 0.56, 1.5, rng:NextNumber(-6, 6))
+			local poster = MapKit.part({ Size = alongX and Vector3.new(3.2, 4, 0.08) or Vector3.new(0.08, 4, 3.2), Position = w.Position + offset, Color = POSTER_COLORS[rng:NextInteger(1, #POSTER_COLORS)], Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = dressing })
+			poster.CFrame = poster.CFrame * CFrame.Angles(0, 0, math.rad(rng:NextNumber(-4, 4)))
+			local face = alongX and (side < 0 and Enum.NormalId.Front or Enum.NormalId.Back) or (side < 0 and Enum.NormalId.Left or Enum.NormalId.Right)
+			MapKit.sign(poster, POSTERS[rng:NextInteger(1, #POSTERS)], Color3.fromRGB(20, 20, 20), face, Enum.Font.SpecialElite)
+		end
+	end
+	for _, p in result.Walkable do
+		local r = rng:NextNumber()
+		if r < 0.3 then
+			for _ = 1, rng:NextInteger(2, 4) do
+				MapKit.part({ Size = Vector3.new(1, 0.04, 1.3), CFrame = CFrame.new(p + Vector3.new(rng:NextNumber(-8, 8), 0.03, rng:NextNumber(-8, 8))) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), Color = Color3.fromRGB(225, 220, 205), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = dressing })
+			end
+		elseif r < 0.4 then
+			local cf = CFrame.new(p + Vector3.new(rng:NextNumber(-6, 6), 0.9, rng:NextNumber(-6, 6))) * CFrame.Angles(math.rad(90), rng:NextNumber(0, 6.28), 0)
+			MapKit.part({ Size = Vector3.new(2, 0.3, 2), CFrame = cf, Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood, CanCollide = false, Parent = dressing })
+		elseif r < 0.48 then
+			MapKit.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 2.2, 2.2), CFrame = CFrame.new(p + Vector3.new(rng:NextNumber(-7, 7), 1.5, rng:NextNumber(-7, 7))) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(60, 75, 65), Material = Enum.Material.Metal, Parent = dressing })
 		end
 	end
 
@@ -254,6 +293,9 @@ function Facility.build(seed: number)
 	-- outside: a moonlit yard the escapee runs into (light = freedom)
 	local yard = MapKit.part({ Size = Vector3.new(40, 1, 40), Position = exitPos + Vector3.new(0, -0.5, 22), Color = Color3.fromRGB(60, 90, 60), Material = Enum.Material.Grass, Parent = f })
 	MapKit.light(yard, "Surface", Color3.fromRGB(150, 180, 255), 2, 40, { Face = Enum.NormalId.Top, Angle = 90 })
+	-- moonlight pouring in through the exit: the "light = freedom" shot
+	MapKit.beam(exitPos + Vector3.new(0, 11, 10), exitPos + Vector3.new(0, 0.2, -14), Color3.fromRGB(170, 195, 255), 9, 0.82, f)
+	MapKit.motes(exitPos + Vector3.new(0, 5, -6), Vector3.new(9, 9, 12), Color3.fromRGB(200, 215, 255), 6, f)
 	result.EscapeSensor = MapKit.part({ Size = Vector3.new(30, 10, 20), Position = exitPos + Vector3.new(0, 5, 18), Transparency = 1, CanCollide = false, Parent = f })
 	result.StartPosition = cellPos(1, 1) + Vector3.new(0, 3, 0)
 	result.FarPosition = cellPos(N, math.max(1, N - 1)) + Vector3.new(0, 3, 0)

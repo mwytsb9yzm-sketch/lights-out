@@ -12,8 +12,10 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local UIKit = require(script.Parent.UIKit)
 local ClientState = require(script.Parent.ClientState)
 local Cinematic = require(script.Parent.Cinematic)
+local Animator = require(script.Parent.Animator)
 
 local player = Players.LocalPlayer
+Animator.start()
 local camera = workspace.CurrentCamera
 local status = ReplicatedStorage:WaitForChild("RoundStatus")
 local stateValue = status:WaitForChild("State") :: StringValue
@@ -132,44 +134,67 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 -- HUD ----------------------------------------------------------------------------------
+-- Horror HUD rule: keep the centre of the screen empty and the chrome dark and
+-- quiet, so the flashlight beam stays the brightest thing you see.
 local hud = UIKit.screen("HUD", 5)
-local stateLabel = UIKit.label(hud, "", { Size = UDim2.fromOffset(420, 40), Position = UDim2.new(0.5, 0, 0, 10), AnchorPoint = Vector2.new(0.5, 0) })
-local gensLabel = UIKit.label(hud, "", { Size = UDim2.fromOffset(300, 30), Position = UDim2.new(0.5, 0, 0, 50), AnchorPoint = Vector2.new(0.5, 0), Font = UIKit.Theme.BodyFont, TextColor3 = Color3.fromRGB(120, 255, 150) })
-local coinsLabel = UIKit.pill(hud, "$", Color3.fromRGB(255, 205, 70), UDim2.fromOffset(20, 70), 170)
+local menu = UIKit.screen("Menus", 10)
+local store -- forward-declared for the "+" button
 
-local function bar(position: UDim2, color: Color3, title: string): Frame
-	local f = UIKit.frame(hud, { Size = UDim2.fromOffset(200, 16), Position = position, BackgroundColor3 = Color3.fromRGB(20, 20, 25), BackgroundTransparency = 0.2 })
-	UIKit.corner(f, 8)
-	UIKit.stroke(f, color, 1.5, 0.3)
-	local fill = UIKit.frame(f, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = color })
-	UIKit.corner(fill, 8)
-	UIKit.label(f, title, { Size = UDim2.new(0, 80, 1, 4), Position = UDim2.new(0, -86, 0, -2), Font = UIKit.Theme.BodyFont, TextXAlignment = Enum.TextXAlignment.Right })
-	return fill
+local stateChip = UIKit.frame(hud, { Size = UDim2.fromOffset(300, 56), Position = UDim2.new(0.5, 0, 0, 16), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(14, 10, 14), BackgroundTransparency = 0.15 })
+UIKit.corner(stateChip, 16)
+UIKit.stroke(stateChip, Color3.fromRGB(150, 40, 50), 2, 0.2)
+local stateLabel = UIKit.label(stateChip, "", { Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), TextColor3 = Color3.fromRGB(255, 225, 215), MaxText = 34 }, 2)
+
+-- generator pips: six dots that light up green as the facility comes back on
+local pips = UIKit.frame(hud, { Size = UDim2.fromOffset(Config.Generators * 34, 30), Position = UDim2.new(0.5, 0, 0, 80), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Visible = false })
+local pipList = {}
+for i = 1, Config.Generators do
+	local pip = UIKit.frame(pips, { Size = UDim2.fromOffset(24, 24), Position = UDim2.fromOffset((i - 1) * 34 + 5, 3), BackgroundColor3 = Color3.fromRGB(40, 30, 32) })
+	UIKit.corner(pip, 12)
+	UIKit.stroke(pip, Color3.fromRGB(90, 60, 60), 2)
+	UIKit.label(pip, "\u{26A1}", { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), MaxText = 16, TextTransparency = 0.5 }, 0)
+	pipList[i] = pip
 end
-local batteryFill = bar(UDim2.new(0, 110, 1, -60), Color3.fromRGB(255, 230, 120), "LIGHT")
-local staminaFill = bar(UDim2.new(0, 110, 1, -36), Color3.fromRGB(120, 210, 255), "STAMINA")
 
-local senseFrame = UIKit.frame(hud, { Size = UDim2.fromOffset(26, 160), Position = UDim2.new(1, -46, 0.5, -80), BackgroundColor3 = Color3.fromRGB(20, 10, 12), Visible = false })
-UIKit.corner(senseFrame, 8)
+local _, coinsCounter = UIKit.currency(hud, "\u{1FA99}", "gold", UDim2.fromOffset(34, 30), function()
+	store.open()
+end, 230)
+
+local batteryBar = UIKit.bar(hud, Color3.fromRGB(255, 225, 110), UDim2.new(0, 70, 1, -96), UDim2.fromOffset(240, 26))
+local staminaBar = UIKit.bar(hud, Color3.fromRGB(120, 200, 255), UDim2.new(0, 70, 1, -56), UDim2.fromOffset(240, 26))
+for _, spec in { { batteryBar, "\u{1F526}" }, { staminaBar, "\u{1F3C3}" } } do
+	UIKit.label(spec[1].Frame, spec[2], { Size = UDim2.fromOffset(34, 34), Position = UDim2.new(0, -42, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), MaxText = 26 }, 0)
+end
+
+local senseFrame = UIKit.frame(hud, { Size = UDim2.fromOffset(30, 180), Position = UDim2.new(1, -50, 0.5, -90), BackgroundColor3 = Color3.fromRGB(20, 10, 12), Visible = false })
+UIKit.corner(senseFrame, 10)
 UIKit.stroke(senseFrame, Color3.fromRGB(255, 60, 70), 2)
 local senseFill = UIKit.frame(senseFrame, { Size = UDim2.fromScale(1, 0), Position = UDim2.fromScale(0, 1), AnchorPoint = Vector2.new(0, 1), BackgroundColor3 = Color3.fromRGB(255, 50, 60) })
-UIKit.corner(senseFill, 8)
+UIKit.corner(senseFill, 10)
+UIKit.label(senseFrame, "\u{1F441}\u{FE0F}", { Size = UDim2.fromOffset(34, 34), Position = UDim2.new(0.5, 0, 0, -40), AnchorPoint = Vector2.new(0.5, 0), MaxText = 26 }, 0)
 
 ClientState.watch("Coins", function(v)
-	coinsLabel.Text = Format.short(v or 0)
+	coinsCounter.set(v or 0)
 end)
 
 local function refreshState()
 	local s = stateValue.Value
+	pips.Visible = s == "Playing"
 	if s == "Intermission" then
 		stateLabel.Text = "Next shift in " .. timeValue.Value
-		gensLabel.Text = ""
 	elseif s == "Playing" then
-		stateLabel.Text = Format.time(timeValue.Value)
-		gensLabel.Text = "Generators " .. gensValue.Value .. " / " .. Config.Generators
+		stateLabel.Text = "\u{1F319} " .. Format.time(timeValue.Value)
+		stateLabel.TextColor3 = timeValue.Value <= 30 and Color3.fromRGB(255, 90, 90) or Color3.fromRGB(255, 225, 215)
 	else
 		stateLabel.Text = "Shift over"
-		gensLabel.Text = ""
+	end
+	for i, pip in pipList do
+		local on = i <= gensValue.Value
+		pip.BackgroundColor3 = on and Color3.fromRGB(70, 230, 120) or Color3.fromRGB(40, 30, 32)
+		local st = pip:FindFirstChildOfClass("UIStroke")
+		if st then
+			st.Color = on and Color3.fromRGB(180, 255, 200) or Color3.fromRGB(90, 60, 60)
+		end
 	end
 end
 stateValue.Changed:Connect(refreshState)
@@ -177,16 +202,23 @@ timeValue.Changed:Connect(refreshState)
 gensValue.Changed:Connect(refreshState)
 refreshState()
 
--- mobile buttons
-UIKit.button(hud, "SPRINT", "accent", function() end, { Size = UDim2.fromOffset(120, 60), Position = UDim2.new(1, -150, 1, -150) }).MouseButton1Down:Connect(function()
+-- thumb buttons (round, bottom-right)
+local sprintButton = UIKit.button(hud, "\u{1F3C3}", "accent", function() end, { Size = UDim2.fromOffset(110, 110), Position = UDim2.new(1, -30, 1, -40), AnchorPoint = Vector2.new(1, 1) }, 48)
+UIKit.corner(sprintButton, 55)
+sprintButton.MouseButton1Down:Connect(function()
 	sprinting = true
 end)
 UserInputService.TouchEnded:Connect(function()
 	sprinting = false
 end)
-UIKit.button(hud, "LIGHT (F)", Color3.fromRGB(200, 180, 90), function()
+local lightButton = UIKit.button(hud, "\u{1F526}", Color3.fromRGB(200, 175, 80), function()
 	lightOn = not lightOn
-end, { Size = UDim2.fromOffset(120, 50), Position = UDim2.new(1, -150, 1, -220) })
+	UIKit.sound("click", 0.5, 1.4)
+end, { Size = UDim2.fromOffset(84, 84), Position = UDim2.new(1, -160, 1, -40), AnchorPoint = Vector2.new(1, 1) }, 38)
+UIKit.corner(lightButton, 42)
+if not UserInputService.TouchEnabled then
+	UIKit.label(hud, "SHIFT sprint   F light", { Size = UDim2.fromOffset(260, 22), Position = UDim2.new(1, -30, 1, -156), AnchorPoint = Vector2.new(1, 1), Font = UIKit.Theme.BodyFont, MaxText = 16, TextTransparency = 0.25 }, 2)
+end
 
 -- Dread: red vignette + shake as the monster gets close ---------------------------------
 local dread = UIKit.screen("Dread", 20)
@@ -206,8 +238,9 @@ for i, spec in {
 end
 
 RunService.RenderStepped:Connect(function()
-	batteryFill.Size = UDim2.fromScale(battery / 100, 1)
-	staminaFill.Size = UDim2.fromScale(stamina, 1)
+	batteryBar.set(battery / 100)
+	staminaBar.set(stamina)
+	batteryBar.Fill.BackgroundColor3 = battery < 15 and Color3.fromRGB(255, 80, 80) or Color3.fromRGB(255, 225, 110)
 	local monster = workspace:FindFirstChild("Monster")
 	local root = monster and monster:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local character = player.Character
@@ -290,7 +323,7 @@ end)
 
 -- Spectate ------------------------------------------------------------------------------
 local spectateIndex = 0
-local spectateButton = UIKit.button(hud, "Spectate", "accent", function()
+local spectateButton = UIKit.button(hud, "\u{1F440} Spectate", "accent", function()
 	local alive = {}
 	for _, p in Players:GetPlayers() do
 		if p ~= player and p:GetAttribute("InRound") and p.Character then
@@ -312,7 +345,7 @@ local spectateButton = UIKit.button(hud, "Spectate", "accent", function()
 		camera.CameraSubject = hum
 		UIKit.toast("Watching " .. target.DisplayName, "accent")
 	end
-end, { Size = UDim2.fromOffset(140, 50), Position = UDim2.new(0.5, -150, 1, -80), Visible = false })
+end, { Size = UDim2.fromOffset(180, 60), Position = UDim2.new(0.5, -190, 1, -100), Visible = false }, 24)
 
 local reviveButton = UIKit.button(hud, "Revive", "good", function()
 	if (ClientState.get("ReviveTokens") or 0) > 0 then
@@ -321,7 +354,7 @@ local reviveButton = UIKit.button(hud, "Revive", "good", function()
 	else
 		UIKit.promptProduct("SecondChance")
 	end
-end, { Size = UDim2.fromOffset(140, 50), Position = UDim2.new(0.5, 10, 1, -80), Visible = false })
+end, { Size = UDim2.fromOffset(220, 60), Position = UDim2.new(0.5, 10, 1, -100), Visible = false }, 24)
 
 local function refreshDeadButtons()
 	local playing = stateValue.Value == "Playing"
@@ -329,7 +362,7 @@ local function refreshDeadButtons()
 	spectateButton.Visible = playing and out
 	reviveButton.Visible = playing and out
 	local tokens = ClientState.get("ReviveTokens") or 0
-	reviveButton.Text = tokens > 0 and ("Revive (" .. tokens .. ")") or ("Revive " .. UIKit.robux(Config.ProductInfo.SecondChance.Price))
+	reviveButton.Text = tokens > 0 and ("\u{2764}\u{FE0F} Revive (" .. tokens .. ")") or ("\u{2764}\u{FE0F} Revive " .. UIKit.robux(Config.ProductInfo.SecondChance.Price))
 	if not out or not playing then
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if hum and camera.CameraSubject ~= hum then
@@ -347,7 +380,6 @@ player.CharacterAdded:Connect(function()
 end)
 
 -- Menus -------------------------------------------------------------------------------------
-local menu = UIKit.screen("Menus", 10)
 local function clear(frame: Instance)
 	for _, c in frame:GetChildren() do
 		if c:IsA("GuiObject") then
@@ -356,22 +388,26 @@ local function clear(frame: Instance)
 	end
 end
 
-local colors = UIKit.panel(menu, "Flashlight", UDim2.fromOffset(640, 400), Vector2.new(180, 190))
+local colors = UIKit.panel(menu, "Flashlight", UDim2.fromOffset(700, 460), Vector2.new(200, 240), "\u{1F526}")
 local function rebuildColors()
 	clear(colors.Content)
 	local owned = ClientState.get("OwnedColors") or {}
 	local equipped = ClientState.get("EquippedColor")
+	local coins = ClientState.get("Coins") or 0
 	for i, c in Config.FlashlightColors do
-		local isOwned = owned[c.Name] == true
+		local isOwned = owned[c.Name] == true or c.Cost == 0
+		local isEq = equipped == c.Name
 		UIKit.card(colors.Content, {
 			Title = c.Name,
 			Desc = isOwned and "Owned" or "Beam colour",
-			Price = equipped == c.Name and "EQUIPPED" or (isOwned and "Equip" or Format.short(c.Cost)),
+			Price = isEq and "EQUIPPED" or (isOwned and "Equip" or ("\u{1FA99} " .. Format.short(c.Cost))),
 			Color = c.Color,
+			Icon = "\u{1F4A1}",
 			Order = i,
+			State = isEq and "equipped" or (isOwned and "owned" or (coins >= c.Cost and "buy" or "locked")),
 			OnBuy = function()
 				local ok, msg = Net.func("BuyColor"):InvokeServer(c.Name)
-				UIKit.toast(msg, ok and "good" or "bad")
+				UIKit.toast(msg or "", ok and "good" or "bad")
 			end,
 		})
 	end
@@ -379,34 +415,18 @@ end
 ClientState.watch("OwnedColors", rebuildColors)
 ClientState.watch("EquippedColor", rebuildColors)
 
-local store = UIKit.panel(menu, "Store", UDim2.fromOffset(680, 440), Vector2.new(200, 200))
+store = UIKit.panel(menu, "Store", UDim2.fromOffset(760, 500), Vector2.new(220, 260), "\u{1F6D2}")
 local function rebuildStore()
-	clear(store.Content)
-	local order = 0
-	local function add(name: string, info, isPass: boolean)
-		order += 1
-		local owned = isPass and player:GetAttribute("Pass_" .. name)
-		UIKit.card(store.Content, {
-			Title = info.Title,
-			Desc = info.Desc,
-			Price = owned and "OWNED" or UIKit.robux(info.Price),
-			Color = info.Color,
-			Order = order,
-			OnBuy = function()
-				if isPass then
-					UIKit.promptPass(name)
-				else
-					UIKit.promptProduct(name)
-				end
-			end,
-		})
-	end
-	for _, name in { "VIP", "BrightFlashlight", "MarathonLungs", "MonsterSense" } do
-		add(name, Config.PassInfo[name], true)
-	end
-	for _, name in { "SecondChance", "Batteries", "CoinsSmall", "CoinsLarge" } do
-		add(name, Config.ProductInfo[name], false)
-	end
+	UIKit.storeCards(store.Content, {
+		{ kind = "product", name = "SecondChance", icon = "\u{2764}\u{FE0F}", badge = "POPULAR" },
+		{ kind = "pass", name = "VIP", icon = "\u{1F451}" },
+		{ kind = "pass", name = "BrightFlashlight", icon = "\u{1F526}", badge = "BEST" },
+		{ kind = "pass", name = "MarathonLungs", icon = "\u{1F3C3}" },
+		{ kind = "pass", name = "MonsterSense", icon = "\u{1F441}\u{FE0F}" },
+		{ kind = "product", name = "Batteries", icon = "\u{1F50B}" },
+		{ kind = "product", name = "CoinsSmall", icon = "\u{1FA99}" },
+		{ kind = "product", name = "CoinsLarge", icon = "\u{1F4B0}", badge = "VALUE" },
+	})
 end
 rebuildStore()
 player.AttributeChanged:Connect(function(attr)
@@ -414,9 +434,20 @@ player.AttributeChanged:Connect(function(attr)
 		rebuildStore()
 	end
 end)
+local colorsDirty = false
+ClientState.watch("Coins", function()
+	if colorsDirty then
+		return
+	end
+	colorsDirty = true
+	task.delay(0.6, function()
+		colorsDirty = false
+		rebuildColors()
+	end)
+end)
 
-UIKit.menuButton(menu, "Store", "gold", UDim2.new(0, 20, 0.4, 0), store.toggle)
-UIKit.menuButton(menu, "Light", "accent", UDim2.new(0, 20, 0.4, 60), colors.toggle)
+UIKit.tile(menu, "\u{1F6D2}", "Store", "gold", UDim2.new(0, 30, 0.36, 0), store.toggle)
+UIKit.tile(menu, "\u{1F526}", "Light", "accent", UDim2.new(0, 128, 0.36, 0), colors.toggle)
 
 -- Intro
 task.spawn(function()

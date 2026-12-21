@@ -524,6 +524,8 @@ end
 local function lamp(pos: Vector3, color: Color3, brightness: number, flicker: boolean, parent: Instance): PointLight
 	local fixture = MapKit.part({ Size = Vector3.new(3, 0.4, 1.2), Position = pos, Color = color, Material = Enum.Material.Neon, CanCollide = false, Parent = parent })
 	fixture.CastShadow = false
+	-- housing around the tube so the lamp reads as a real ceiling fixture
+	MapKit.part({ Size = Vector3.new(3.6, 0.3, 1.8), Position = pos + Vector3.new(0, 0.3, 0), Color = Color3.fromRGB(40, 40, 42), Material = Enum.Material.Metal, CanCollide = false, CastShadow = false, Parent = parent })
 	local l = MapKit.light(fixture, "Point", color, brightness, 26) :: PointLight
 	if flicker then
 		CollectionService:AddTag(fixture, "Flicker")
@@ -561,6 +563,12 @@ local function generator(pos: Vector3, parent: Instance, index: number)
 	MapKit.part({ Size = Vector3.new(1, 3, 1), Position = pos + Vector3.new(-1.6, 5.2, 0), Color = Color3.fromRGB(50, 50, 50), Material = Enum.Material.Metal, Parent = m })
 	local lightPart = MapKit.part({ Name = "Indicator", Size = Vector3.new(1.4, 1.4, 1.4), Shape = Enum.PartType.Ball, Position = pos + Vector3.new(1.2, 4.6, 0), Color = Color3.fromRGB(255, 50, 50), Material = Enum.Material.Neon, CanCollide = false, Parent = m })
 	MapKit.light(lightPart, "Point", Color3.fromRGB(255, 50, 50), 2, 12)
+	-- hazard stripes + cables make the objective readable from across a room
+	for i = -2, 2 do
+		MapKit.part({ Size = Vector3.new(0.6, 0.06, 3.6), CFrame = CFrame.new(pos + Vector3.new(i * 1.1, 0.03, 0)) * CFrame.Angles(0, math.rad(35), 0), Color = i % 2 == 0 and Color3.fromRGB(240, 190, 40) or Color3.fromRGB(25, 25, 25), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = m })
+	end
+	MapKit.part({ Size = Vector3.new(0.35, 0.35, 7), Position = pos + Vector3.new(2.2, 0.2, 4.5), Color = Color3.fromRGB(20, 20, 20), Material = Enum.Material.Rubber, CanCollide = false, Parent = m })
+	MapKit.highlight(m, Color3.fromRGB(255, 70, 60), 1)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Repair"
 	prompt.ObjectText = "Generator"
@@ -595,7 +603,9 @@ function Facility.build(seed: number)
 		local s = along == "X" and Vector3.new(CELL + 1, WALL_H, 1) or Vector3.new(1, WALL_H, CELL + 1)
 		local w = MapKit.part({ Size = s, Position = pos + Vector3.new(0, WALL_H / 2, 0), Color = WALL_COLOR, Material = Enum.Material.Plaster, Parent = wallFolder })
 		-- dado rail stripe: the school look
-		MapKit.part({ Size = s + Vector3.new(0.1, -WALL_H + 0.5, 0.1), Position = pos + Vector3.new(0, 3.5, 0), Color = Color3.fromRGB(90, 60, 50), Material = Enum.Material.Wood, CanCollide = false, Parent = wallFolder })
+		MapKit.part({ Size = s + Vector3.new(0.1, -WALL_H + 0.5, 0.1), Position = pos + Vector3.new(0, 3.5, 0), Color = Color3.fromRGB(90, 60, 50), Material = Enum.Material.Wood, CanCollide = false, CastShadow = false, Parent = wallFolder })
+		-- lower wall paint (two-tone school corridor)
+		MapKit.part({ Size = s + Vector3.new(0.06, -WALL_H + 3.2, 0.06), Position = pos + Vector3.new(0, 1.6, 0), Color = Color3.fromRGB(70, 95, 90), Material = Enum.Material.SmoothPlastic, CanCollide = false, CastShadow = false, Parent = wallFolder })
 		return w
 	end
 	for x = 1, N do
@@ -624,6 +634,7 @@ function Facility.build(seed: number)
 			local red = rng:NextNumber() < 0.17
 			local l = lamp(p + Vector3.new(0, WALL_H - 0.3, 0), red and Color3.fromRGB(255, 40, 40) or Color3.fromRGB(255, 225, 170), red and 1.6 or 0.9, not red, lampFolder)
 			l.Enabled = red
+			l.Shadows = red and i % 4 == 0
 			if not red then
 				(l.Parent :: BasePart).Color = Color3.fromRGB(60, 55, 45)
 			end
@@ -652,6 +663,34 @@ function Facility.build(seed: number)
 					end
 				end
 			end
+		end
+	end
+
+	-- story props: posters, papers, toppled chairs, a few bins. Small, no shadows.
+	local POSTERS = { "STAY QUIET", "NO RUNNING", "LIGHTS OUT 9PM", "MISSING: MR. HALE", "SCIENCE FAIR", "BE KIND", "DON'T LOOK BACK" }
+	local POSTER_COLORS = { Color3.fromRGB(200, 60, 50), Color3.fromRGB(60, 120, 190), Color3.fromRGB(230, 190, 70), Color3.fromRGB(80, 160, 90), Color3.fromRGB(210, 200, 180) }
+	for _, w in wallFolder:GetChildren() do
+		if w:IsA("BasePart") and w.Size.Y >= WALL_H - 0.1 and rng:NextNumber() < 0.16 then
+			local alongX = w.Size.X > w.Size.Z
+			local side = rng:NextNumber() < 0.5 and -1 or 1
+			local offset = alongX and Vector3.new(rng:NextNumber(-6, 6), 1.5, side * 0.56) or Vector3.new(side * 0.56, 1.5, rng:NextNumber(-6, 6))
+			local poster = MapKit.part({ Size = alongX and Vector3.new(3.2, 4, 0.08) or Vector3.new(0.08, 4, 3.2), Position = w.Position + offset, Color = POSTER_COLORS[rng:NextInteger(1, #POSTER_COLORS)], Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = dressing })
+			poster.CFrame = poster.CFrame * CFrame.Angles(0, 0, math.rad(rng:NextNumber(-4, 4)))
+			local face = alongX and (side < 0 and Enum.NormalId.Front or Enum.NormalId.Back) or (side < 0 and Enum.NormalId.Left or Enum.NormalId.Right)
+			MapKit.sign(poster, POSTERS[rng:NextInteger(1, #POSTERS)], Color3.fromRGB(20, 20, 20), face, Enum.Font.SpecialElite)
+		end
+	end
+	for _, p in result.Walkable do
+		local r = rng:NextNumber()
+		if r < 0.3 then
+			for _ = 1, rng:NextInteger(2, 4) do
+				MapKit.part({ Size = Vector3.new(1, 0.04, 1.3), CFrame = CFrame.new(p + Vector3.new(rng:NextNumber(-8, 8), 0.03, rng:NextNumber(-8, 8))) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), Color = Color3.fromRGB(225, 220, 205), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = dressing })
+			end
+		elseif r < 0.4 then
+			local cf = CFrame.new(p + Vector3.new(rng:NextNumber(-6, 6), 0.9, rng:NextNumber(-6, 6))) * CFrame.Angles(math.rad(90), rng:NextNumber(0, 6.28), 0)
+			MapKit.part({ Size = Vector3.new(2, 0.3, 2), CFrame = cf, Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood, CanCollide = false, Parent = dressing })
+		elseif r < 0.48 then
+			MapKit.part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 2.2, 2.2), CFrame = CFrame.new(p + Vector3.new(rng:NextNumber(-7, 7), 1.5, rng:NextNumber(-7, 7))) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(60, 75, 65), Material = Enum.Material.Metal, Parent = dressing })
 		end
 	end
 
@@ -694,6 +733,9 @@ function Facility.build(seed: number)
 	-- outside: a moonlit yard the escapee runs into (light = freedom)
 	local yard = MapKit.part({ Size = Vector3.new(40, 1, 40), Position = exitPos + Vector3.new(0, -0.5, 22), Color = Color3.fromRGB(60, 90, 60), Material = Enum.Material.Grass, Parent = f })
 	MapKit.light(yard, "Surface", Color3.fromRGB(150, 180, 255), 2, 40, { Face = Enum.NormalId.Top, Angle = 90 })
+	-- moonlight pouring in through the exit: the "light = freedom" shot
+	MapKit.beam(exitPos + Vector3.new(0, 11, 10), exitPos + Vector3.new(0, 0.2, -14), Color3.fromRGB(170, 195, 255), 9, 0.82, f)
+	MapKit.motes(exitPos + Vector3.new(0, 5, -6), Vector3.new(9, 9, 12), Color3.fromRGB(200, 215, 255), 6, f)
 	result.EscapeSensor = MapKit.part({ Size = Vector3.new(30, 10, 20), Position = exitPos + Vector3.new(0, 5, 18), Transparency = 1, CanCollide = false, Parent = f })
 	result.StartPosition = cellPos(1, 1) + Vector3.new(0, 3, 0)
 	result.FarPosition = cellPos(N, math.max(1, N - 1)) + Vector3.new(0, 3, 0)
@@ -757,6 +799,8 @@ export type Preset = {
 	Sky: { StarCount: number?, CelestialBodiesShown: boolean?, MoonAngularSize: number?, SunAngularSize: number? }?,
 	FogEnd: number?,
 	FogColor: Color3?,
+	GlobalShadows: boolean?,
+	Clouds: { Cover: number, Density: number, Color: Color3 }?,
 }
 
 function LightingKit.apply(p: Preset)
@@ -771,7 +815,7 @@ function LightingKit.apply(p: Preset)
 	Lighting.EnvironmentSpecularScale = p.EnvironmentSpecularScale or 1
 	Lighting.ExposureCompensation = p.ExposureCompensation or 0
 	Lighting.ShadowSoftness = p.ShadowSoftness or 0.2
-	Lighting.GlobalShadows = true
+	Lighting.GlobalShadows = p.GlobalShadows ~= false
 	if p.FogEnd then
 		Lighting.FogEnd = p.FogEnd
 		Lighting.FogStart = 0
@@ -804,6 +848,19 @@ function LightingKit.apply(p: Preset)
 		for k, v in p.DepthOfField do
 			(dof :: any)[k] = v
 		end
+	end
+
+	if p.Clouds then
+		pcall(function()
+			local terrain = workspace:FindFirstChildOfClass("Terrain")
+			if terrain then
+				local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+				clouds.Cover = p.Clouds.Cover
+				clouds.Density = p.Clouds.Density
+				clouds.Color = p.Clouds.Color
+				clouds.Parent = terrain
+			end
+		end)
 	end
 
 	local sky = ensure("Sky", "Sky") :: Sky
@@ -842,17 +899,20 @@ local Monster = require(Server.Monster)
 -- thick haze that swallows the flashlight beam, strong bloom on practical lights.
 LightingKit.apply({
 	ClockTime = 0,
-	Brightness = 0.4,
-	Ambient = Color3.fromRGB(14, 16, 24),
-	OutdoorAmbient = Color3.fromRGB(26, 30, 46),
+	Brightness = 0.6,
+	-- dark but readable: players should always see wall shapes, never pure black
+	Ambient = Color3.fromRGB(24, 26, 38),
+	OutdoorAmbient = Color3.fromRGB(34, 38, 58),
 	EnvironmentDiffuseScale = 0.2,
 	EnvironmentSpecularScale = 0.6,
-	ExposureCompensation = 0.2,
+	ExposureCompensation = 0.4,
 	ShadowSoftness = 0.1,
 	Atmosphere = { Density = 0.42, Offset = 0, Color = Color3.fromRGB(40, 46, 60), Decay = Color3.fromRGB(10, 10, 18), Glare = 0, Haze = 2.6 },
 	Bloom = { Intensity = 1.2, Size = 30, Threshold = 1.2 },
 	Grade = { Brightness = 0, Contrast = 0.25, Saturation = -0.25, TintColor = Color3.fromRGB(220, 230, 255) },
 	Sky = { StarCount = 1500, MoonAngularSize = 14 },
+	-- Indoor map: sun/moon shadows are invisible under a roof but still cost a lot.
+	GlobalShadows = false,
 })
 
 -- Lobby: the one warm, safe-feeling room (contrast makes the facility colder).
@@ -1256,7 +1316,6 @@ print("[LightsOut] Server ready")
 -- each frame, the same trick conveyor belts use), kill bricks, signs, lights,
 -- camera shots for the intro "establishing shot", and colour-graded zones.
 local CollectionService = game:GetService("CollectionService")
-local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 
 local MapKit = {}
@@ -1306,6 +1365,12 @@ function MapKit.part(props: { [string]: any }): BasePart
 		local rot = props.Rotation or Vector3.zero
 		p.CFrame = CFrame.new(props.Position) * CFrame.Angles(math.rad(rot.X), math.rad(rot.Y), math.rad(rot.Z))
 	end
+	if props.CastShadow == nil then
+		local s = p.Size
+		if p.Material == Enum.Material.Neon or p.Transparency > 0.3 or math.min(s.X, s.Y, s.Z) < 0.6 or (s.X * s.Y * s.Z) < 6 then
+			p.CastShadow = false
+		end
+	end
 	p.Parent = props.Parent or MapKit.root()
 	return p
 end
@@ -1323,7 +1388,7 @@ function MapKit.light(parent: Instance, kind: string, color: Color3, brightness:
 	l.Color = color
 	l.Brightness = brightness
 	;(l :: any).Range = range
-	l.Shadows = true
+	l.Shadows = false -- shadow-casting lights are the #1 cost in Future lighting; opt in per light
 	if extra then
 		apply(l, extra, {})
 	end
@@ -1336,8 +1401,8 @@ end
 function MapKit.neon(props: { [string]: any }, brightness: number?, range: number?): BasePart
 	props.Material = Enum.Material.Neon
 	local p = MapKit.part(props)
-	if brightness ~= 0 then
-		MapKit.light(p, "Point", p.Color, brightness or 1.5, range or 14)
+	if brightness and brightness > 0 then
+		MapKit.light(p, "Point", p.Color, brightness, range or 14)
 	end
 	return p
 end
@@ -1440,48 +1505,91 @@ function MapKit.zone(name: string, cf: CFrame, size: Vector3, grade: { [string]:
 end
 
 -- Moving / spinning platforms ---------------------------------------------
-type Mover = { part: BasePart, origin: CFrame, offset: Vector3, period: number, phase: number, spin: Vector3? }
-local movers: { Mover } = {}
-local moverConnection: RBXScriptConnection? = nil
-
-local function startMovers()
-	if moverConnection then
-		return
-	end
-	moverConnection = RunService.Heartbeat:Connect(function(dt)
-		local t = os.clock()
-		for _, m in movers do
-			if m.part.Parent then
-				local old = m.part.Position
-				local cf = m.origin
-				if m.offset.Magnitude > 0 then
-					local alpha = (math.sin((t / m.period + m.phase) * math.pi * 2) + 1) / 2
-					cf = cf + m.offset * alpha
-				end
-				if m.spin then
-					cf = cf * CFrame.Angles(m.spin.X * t, m.spin.Y * t, m.spin.Z * t)
-				end
-				m.part.CFrame = cf
-				if dt > 0 then
-					m.part.AssemblyLinearVelocity = (m.part.Position - old) / dt
-				end
-				if m.spin then
-					m.part.AssemblyAngularVelocity = m.origin:VectorToWorldSpace(m.spin)
-				end
-			end
-		end
-	end)
-end
-
+-- Motion runs on each client (see client/Animator.luau): smooth, synced to the
+-- server clock, and no per-frame network traffic.
 function MapKit.mover(part: BasePart, offset: Vector3, period: number, phase: number?)
-	table.insert(movers, { part = part, origin = part.CFrame, offset = offset, period = period, phase = phase or 0 })
-	startMovers()
+	part:SetAttribute("AnimOrigin", part.CFrame)
+	part:SetAttribute("AnimOffset", offset)
+	part:SetAttribute("AnimPeriod", period)
+	part:SetAttribute("AnimPhase", phase or 0)
+	CollectionService:AddTag(part, "Animated")
 end
 
 -- spin = radians per second around local X/Y/Z
 function MapKit.spinner(part: BasePart, spin: Vector3)
-	table.insert(movers, { part = part, origin = part.CFrame, offset = Vector3.zero, period = 1, phase = 0, spin = spin })
-	startMovers()
+	part:SetAttribute("AnimOrigin", part.CFrame)
+	part:SetAttribute("AnimSpin", spin)
+	CollectionService:AddTag(part, "Animated")
+end
+
+function MapKit.bob(part: BasePart, studs: number, phase: number?)
+	part:SetAttribute("AnimOrigin", part.CFrame)
+	part:SetAttribute("AnimBob", studs)
+	part:SetAttribute("AnimPhase", phase or math.random())
+	CollectionService:AddTag(part, "Animated")
+end
+
+-- A part that kills on touch on the client (for parts that move client-side).
+function MapKit.clientKill(part: BasePart)
+	CollectionService:AddTag(part, "ClientKill")
+end
+
+-- Light shaft: a soft glowing beam between two points (god rays / spotlights).
+function MapKit.beam(from: Vector3, to: Vector3, color: Color3, width: number, transparency: number?, parent: Instance?): Beam
+	local holder = MapKit.part({ Size = Vector3.one * 0.2, Position = from, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, Parent = parent })
+	local a0 = Instance.new("Attachment")
+	a0.Parent = holder
+	local a1 = Instance.new("Attachment")
+	a1.Position = holder.CFrame:PointToObjectSpace(to)
+	a1.Parent = holder
+	local b = Instance.new("Beam")
+	b.Attachment0 = a0
+	b.Attachment1 = a1
+	b.Color = ColorSequence.new(color)
+	b.LightEmission = 1
+	b.LightInfluence = 0
+	b.Width0 = width * 0.6
+	b.Width1 = width
+	b.FaceCamera = true
+	b.Segments = 1
+	b.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, transparency or 0.55),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	b.Parent = holder
+	return b
+end
+
+-- Outline glow on an interactable (use sparingly: max ~30 per client).
+function MapKit.highlight(target: Instance, color: Color3, fill: number?): Highlight
+	local h = Instance.new("Highlight")
+	h.FillColor = color
+	h.FillTransparency = fill or 0.85
+	h.OutlineColor = color
+	h.OutlineTransparency = 0.1
+	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.Parent = target
+	return h
+end
+
+-- Floating ambient motes (fireflies, embers, dust) over an area.
+function MapKit.motes(center: Vector3, size: Vector3, color: Color3, rate: number, parent: Instance?)
+	local area = MapKit.part({ Size = size, Position = center, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, Parent = parent })
+	local e = Instance.new("ParticleEmitter")
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.Color = ColorSequence.new(color)
+	e.LightEmission = 1
+	e.LightInfluence = 0
+	e.Rate = rate
+	e.Lifetime = NumberRange.new(4, 7)
+	e.Speed = NumberRange.new(0.3, 1.2)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0.25), NumberSequenceKeypoint.new(0.8, 0.25), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	e.Parent = area
+	return e
 end
 
 -- Kill bricks ----------------------------------------------------------------
@@ -1958,6 +2066,98 @@ return Monster
         </Properties>
         <Item class="ModuleScript" referent="19">
           <Properties>
+            <string name="Name">Animator</string>
+            <string name="Source"><![CDATA[-- Animator: runs moving / spinning / bobbing parts on the client.
+-- The server only tags parts and stores their motion as attributes; every client
+-- animates them locally from the shared server clock. That's how smooth obbies
+-- do it: no network traffic per frame, no jitter, and the platform's velocity
+-- is set so it carries the player standing on it.
+-- Attributes: AnimOrigin (CFrame), AnimOffset (Vector3), AnimPeriod (number),
+-- AnimPhase (number), AnimSpin (Vector3, rad/s), AnimBob (number, studs)
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+
+local Animator = {}
+
+local parts: { [BasePart]: boolean } = {}
+
+local function add(p: Instance)
+	if p:IsA("BasePart") then
+		parts[p] = true
+	end
+end
+
+function Animator.start()
+	for _, p in CollectionService:GetTagged("Animated") do
+		add(p)
+	end
+	CollectionService:GetInstanceAddedSignal("Animated"):Connect(add)
+
+	RunService.RenderStepped:Connect(function(dt)
+		local t = workspace:GetServerTimeNow()
+		for p in parts do
+			if not p.Parent then
+				parts[p] = nil
+				continue
+			end
+			local origin = p:GetAttribute("AnimOrigin")
+			if not origin then
+				continue
+			end
+			local old = p.Position
+			local cf = origin
+			local offset = p:GetAttribute("AnimOffset")
+			if offset then
+				local period = p:GetAttribute("AnimPeriod") or 3
+				local phase = p:GetAttribute("AnimPhase") or 0
+				local a = (math.sin((t / period + phase) * math.pi * 2) + 1) / 2
+				cf = cf + offset * a
+			end
+			local bob = p:GetAttribute("AnimBob")
+			if bob then
+				cf = cf + Vector3.new(0, math.sin(t * 2 + (p:GetAttribute("AnimPhase") or 0) * 6) * bob, 0)
+			end
+			local spin = p:GetAttribute("AnimSpin")
+			if spin then
+				cf = cf * CFrame.Angles(spin.X * t, spin.Y * t, spin.Z * t)
+				p.AssemblyAngularVelocity = origin:VectorToWorldSpace(spin)
+			end
+			p.CFrame = cf
+			if dt > 0 then
+				p.AssemblyLinearVelocity = (p.Position - old) / dt
+			end
+		end
+	end)
+
+	-- Kill parts that move on the client must also kill on the client.
+	local player = Players.LocalPlayer
+	local function hookKill(p: Instance)
+		if not p:IsA("BasePart") then
+			return
+		end
+		p.Touched:Connect(function(hit)
+			local character = player.Character
+			if character and hit:IsDescendantOf(character) then
+				local hum = character:FindFirstChildOfClass("Humanoid")
+				if hum and hum.Health > 0 then
+					hum.Health = 0
+				end
+			end
+		end)
+	end
+	for _, p in CollectionService:GetTagged("ClientKill") do
+		hookKill(p)
+	end
+	CollectionService:GetInstanceAddedSignal("ClientKill"):Connect(hookKill)
+end
+
+return Animator
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="20">
+          <Properties>
             <string name="Name">Cinematic</string>
             <string name="Source"><![CDATA[-- Cinematic: the film tricks on the client.
 --  * playIntro: an establishing shot on first join. Letterbox bars, a title
@@ -2148,7 +2348,7 @@ return Cinematic
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="20">
+        <Item class="ModuleScript" referent="21">
           <Properties>
             <string name="Name">ClientState</string>
             <string name="Source"><![CDATA[-- ClientState: local mirror of this player's saved data, kept in sync by the server.
@@ -2224,7 +2424,7 @@ return ClientState
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="21">
+        <Item class="LocalScript" referent="22">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[-- Lights Out — client: flashlight, sprint, dread effects, jumpscare, HUD, shop.
@@ -2241,8 +2441,10 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local UIKit = require(script.Parent.UIKit)
 local ClientState = require(script.Parent.ClientState)
 local Cinematic = require(script.Parent.Cinematic)
+local Animator = require(script.Parent.Animator)
 
 local player = Players.LocalPlayer
+Animator.start()
 local camera = workspace.CurrentCamera
 local status = ReplicatedStorage:WaitForChild("RoundStatus")
 local stateValue = status:WaitForChild("State") :: StringValue
@@ -2361,44 +2563,67 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 -- HUD ----------------------------------------------------------------------------------
+-- Horror HUD rule: keep the centre of the screen empty and the chrome dark and
+-- quiet, so the flashlight beam stays the brightest thing you see.
 local hud = UIKit.screen("HUD", 5)
-local stateLabel = UIKit.label(hud, "", { Size = UDim2.fromOffset(420, 40), Position = UDim2.new(0.5, 0, 0, 10), AnchorPoint = Vector2.new(0.5, 0) })
-local gensLabel = UIKit.label(hud, "", { Size = UDim2.fromOffset(300, 30), Position = UDim2.new(0.5, 0, 0, 50), AnchorPoint = Vector2.new(0.5, 0), Font = UIKit.Theme.BodyFont, TextColor3 = Color3.fromRGB(120, 255, 150) })
-local coinsLabel = UIKit.pill(hud, "$", Color3.fromRGB(255, 205, 70), UDim2.fromOffset(20, 70), 170)
+local menu = UIKit.screen("Menus", 10)
+local store -- forward-declared for the "+" button
 
-local function bar(position: UDim2, color: Color3, title: string): Frame
-	local f = UIKit.frame(hud, { Size = UDim2.fromOffset(200, 16), Position = position, BackgroundColor3 = Color3.fromRGB(20, 20, 25), BackgroundTransparency = 0.2 })
-	UIKit.corner(f, 8)
-	UIKit.stroke(f, color, 1.5, 0.3)
-	local fill = UIKit.frame(f, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = color })
-	UIKit.corner(fill, 8)
-	UIKit.label(f, title, { Size = UDim2.new(0, 80, 1, 4), Position = UDim2.new(0, -86, 0, -2), Font = UIKit.Theme.BodyFont, TextXAlignment = Enum.TextXAlignment.Right })
-	return fill
+local stateChip = UIKit.frame(hud, { Size = UDim2.fromOffset(300, 56), Position = UDim2.new(0.5, 0, 0, 16), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(14, 10, 14), BackgroundTransparency = 0.15 })
+UIKit.corner(stateChip, 16)
+UIKit.stroke(stateChip, Color3.fromRGB(150, 40, 50), 2, 0.2)
+local stateLabel = UIKit.label(stateChip, "", { Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), TextColor3 = Color3.fromRGB(255, 225, 215), MaxText = 34 }, 2)
+
+-- generator pips: six dots that light up green as the facility comes back on
+local pips = UIKit.frame(hud, { Size = UDim2.fromOffset(Config.Generators * 34, 30), Position = UDim2.new(0.5, 0, 0, 80), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Visible = false })
+local pipList = {}
+for i = 1, Config.Generators do
+	local pip = UIKit.frame(pips, { Size = UDim2.fromOffset(24, 24), Position = UDim2.fromOffset((i - 1) * 34 + 5, 3), BackgroundColor3 = Color3.fromRGB(40, 30, 32) })
+	UIKit.corner(pip, 12)
+	UIKit.stroke(pip, Color3.fromRGB(90, 60, 60), 2)
+	UIKit.label(pip, "\u{26A1}", { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), MaxText = 16, TextTransparency = 0.5 }, 0)
+	pipList[i] = pip
 end
-local batteryFill = bar(UDim2.new(0, 110, 1, -60), Color3.fromRGB(255, 230, 120), "LIGHT")
-local staminaFill = bar(UDim2.new(0, 110, 1, -36), Color3.fromRGB(120, 210, 255), "STAMINA")
 
-local senseFrame = UIKit.frame(hud, { Size = UDim2.fromOffset(26, 160), Position = UDim2.new(1, -46, 0.5, -80), BackgroundColor3 = Color3.fromRGB(20, 10, 12), Visible = false })
-UIKit.corner(senseFrame, 8)
+local _, coinsCounter = UIKit.currency(hud, "\u{1FA99}", "gold", UDim2.fromOffset(34, 30), function()
+	store.open()
+end, 230)
+
+local batteryBar = UIKit.bar(hud, Color3.fromRGB(255, 225, 110), UDim2.new(0, 70, 1, -96), UDim2.fromOffset(240, 26))
+local staminaBar = UIKit.bar(hud, Color3.fromRGB(120, 200, 255), UDim2.new(0, 70, 1, -56), UDim2.fromOffset(240, 26))
+for _, spec in { { batteryBar, "\u{1F526}" }, { staminaBar, "\u{1F3C3}" } } do
+	UIKit.label(spec[1].Frame, spec[2], { Size = UDim2.fromOffset(34, 34), Position = UDim2.new(0, -42, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), MaxText = 26 }, 0)
+end
+
+local senseFrame = UIKit.frame(hud, { Size = UDim2.fromOffset(30, 180), Position = UDim2.new(1, -50, 0.5, -90), BackgroundColor3 = Color3.fromRGB(20, 10, 12), Visible = false })
+UIKit.corner(senseFrame, 10)
 UIKit.stroke(senseFrame, Color3.fromRGB(255, 60, 70), 2)
 local senseFill = UIKit.frame(senseFrame, { Size = UDim2.fromScale(1, 0), Position = UDim2.fromScale(0, 1), AnchorPoint = Vector2.new(0, 1), BackgroundColor3 = Color3.fromRGB(255, 50, 60) })
-UIKit.corner(senseFill, 8)
+UIKit.corner(senseFill, 10)
+UIKit.label(senseFrame, "\u{1F441}\u{FE0F}", { Size = UDim2.fromOffset(34, 34), Position = UDim2.new(0.5, 0, 0, -40), AnchorPoint = Vector2.new(0.5, 0), MaxText = 26 }, 0)
 
 ClientState.watch("Coins", function(v)
-	coinsLabel.Text = Format.short(v or 0)
+	coinsCounter.set(v or 0)
 end)
 
 local function refreshState()
 	local s = stateValue.Value
+	pips.Visible = s == "Playing"
 	if s == "Intermission" then
 		stateLabel.Text = "Next shift in " .. timeValue.Value
-		gensLabel.Text = ""
 	elseif s == "Playing" then
-		stateLabel.Text = Format.time(timeValue.Value)
-		gensLabel.Text = "Generators " .. gensValue.Value .. " / " .. Config.Generators
+		stateLabel.Text = "\u{1F319} " .. Format.time(timeValue.Value)
+		stateLabel.TextColor3 = timeValue.Value <= 30 and Color3.fromRGB(255, 90, 90) or Color3.fromRGB(255, 225, 215)
 	else
 		stateLabel.Text = "Shift over"
-		gensLabel.Text = ""
+	end
+	for i, pip in pipList do
+		local on = i <= gensValue.Value
+		pip.BackgroundColor3 = on and Color3.fromRGB(70, 230, 120) or Color3.fromRGB(40, 30, 32)
+		local st = pip:FindFirstChildOfClass("UIStroke")
+		if st then
+			st.Color = on and Color3.fromRGB(180, 255, 200) or Color3.fromRGB(90, 60, 60)
+		end
 	end
 end
 stateValue.Changed:Connect(refreshState)
@@ -2406,16 +2631,23 @@ timeValue.Changed:Connect(refreshState)
 gensValue.Changed:Connect(refreshState)
 refreshState()
 
--- mobile buttons
-UIKit.button(hud, "SPRINT", "accent", function() end, { Size = UDim2.fromOffset(120, 60), Position = UDim2.new(1, -150, 1, -150) }).MouseButton1Down:Connect(function()
+-- thumb buttons (round, bottom-right)
+local sprintButton = UIKit.button(hud, "\u{1F3C3}", "accent", function() end, { Size = UDim2.fromOffset(110, 110), Position = UDim2.new(1, -30, 1, -40), AnchorPoint = Vector2.new(1, 1) }, 48)
+UIKit.corner(sprintButton, 55)
+sprintButton.MouseButton1Down:Connect(function()
 	sprinting = true
 end)
 UserInputService.TouchEnded:Connect(function()
 	sprinting = false
 end)
-UIKit.button(hud, "LIGHT (F)", Color3.fromRGB(200, 180, 90), function()
+local lightButton = UIKit.button(hud, "\u{1F526}", Color3.fromRGB(200, 175, 80), function()
 	lightOn = not lightOn
-end, { Size = UDim2.fromOffset(120, 50), Position = UDim2.new(1, -150, 1, -220) })
+	UIKit.sound("click", 0.5, 1.4)
+end, { Size = UDim2.fromOffset(84, 84), Position = UDim2.new(1, -160, 1, -40), AnchorPoint = Vector2.new(1, 1) }, 38)
+UIKit.corner(lightButton, 42)
+if not UserInputService.TouchEnabled then
+	UIKit.label(hud, "SHIFT sprint   F light", { Size = UDim2.fromOffset(260, 22), Position = UDim2.new(1, -30, 1, -156), AnchorPoint = Vector2.new(1, 1), Font = UIKit.Theme.BodyFont, MaxText = 16, TextTransparency = 0.25 }, 2)
+end
 
 -- Dread: red vignette + shake as the monster gets close ---------------------------------
 local dread = UIKit.screen("Dread", 20)
@@ -2435,8 +2667,9 @@ for i, spec in {
 end
 
 RunService.RenderStepped:Connect(function()
-	batteryFill.Size = UDim2.fromScale(battery / 100, 1)
-	staminaFill.Size = UDim2.fromScale(stamina, 1)
+	batteryBar.set(battery / 100)
+	staminaBar.set(stamina)
+	batteryBar.Fill.BackgroundColor3 = battery < 15 and Color3.fromRGB(255, 80, 80) or Color3.fromRGB(255, 225, 110)
 	local monster = workspace:FindFirstChild("Monster")
 	local root = monster and monster:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local character = player.Character
@@ -2519,7 +2752,7 @@ end)
 
 -- Spectate ------------------------------------------------------------------------------
 local spectateIndex = 0
-local spectateButton = UIKit.button(hud, "Spectate", "accent", function()
+local spectateButton = UIKit.button(hud, "\u{1F440} Spectate", "accent", function()
 	local alive = {}
 	for _, p in Players:GetPlayers() do
 		if p ~= player and p:GetAttribute("InRound") and p.Character then
@@ -2541,7 +2774,7 @@ local spectateButton = UIKit.button(hud, "Spectate", "accent", function()
 		camera.CameraSubject = hum
 		UIKit.toast("Watching " .. target.DisplayName, "accent")
 	end
-end, { Size = UDim2.fromOffset(140, 50), Position = UDim2.new(0.5, -150, 1, -80), Visible = false })
+end, { Size = UDim2.fromOffset(180, 60), Position = UDim2.new(0.5, -190, 1, -100), Visible = false }, 24)
 
 local reviveButton = UIKit.button(hud, "Revive", "good", function()
 	if (ClientState.get("ReviveTokens") or 0) > 0 then
@@ -2550,7 +2783,7 @@ local reviveButton = UIKit.button(hud, "Revive", "good", function()
 	else
 		UIKit.promptProduct("SecondChance")
 	end
-end, { Size = UDim2.fromOffset(140, 50), Position = UDim2.new(0.5, 10, 1, -80), Visible = false })
+end, { Size = UDim2.fromOffset(220, 60), Position = UDim2.new(0.5, 10, 1, -100), Visible = false }, 24)
 
 local function refreshDeadButtons()
 	local playing = stateValue.Value == "Playing"
@@ -2558,7 +2791,7 @@ local function refreshDeadButtons()
 	spectateButton.Visible = playing and out
 	reviveButton.Visible = playing and out
 	local tokens = ClientState.get("ReviveTokens") or 0
-	reviveButton.Text = tokens > 0 and ("Revive (" .. tokens .. ")") or ("Revive " .. UIKit.robux(Config.ProductInfo.SecondChance.Price))
+	reviveButton.Text = tokens > 0 and ("\u{2764}\u{FE0F} Revive (" .. tokens .. ")") or ("\u{2764}\u{FE0F} Revive " .. UIKit.robux(Config.ProductInfo.SecondChance.Price))
 	if not out or not playing then
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if hum and camera.CameraSubject ~= hum then
@@ -2576,7 +2809,6 @@ player.CharacterAdded:Connect(function()
 end)
 
 -- Menus -------------------------------------------------------------------------------------
-local menu = UIKit.screen("Menus", 10)
 local function clear(frame: Instance)
 	for _, c in frame:GetChildren() do
 		if c:IsA("GuiObject") then
@@ -2585,22 +2817,26 @@ local function clear(frame: Instance)
 	end
 end
 
-local colors = UIKit.panel(menu, "Flashlight", UDim2.fromOffset(640, 400), Vector2.new(180, 190))
+local colors = UIKit.panel(menu, "Flashlight", UDim2.fromOffset(700, 460), Vector2.new(200, 240), "\u{1F526}")
 local function rebuildColors()
 	clear(colors.Content)
 	local owned = ClientState.get("OwnedColors") or {}
 	local equipped = ClientState.get("EquippedColor")
+	local coins = ClientState.get("Coins") or 0
 	for i, c in Config.FlashlightColors do
-		local isOwned = owned[c.Name] == true
+		local isOwned = owned[c.Name] == true or c.Cost == 0
+		local isEq = equipped == c.Name
 		UIKit.card(colors.Content, {
 			Title = c.Name,
 			Desc = isOwned and "Owned" or "Beam colour",
-			Price = equipped == c.Name and "EQUIPPED" or (isOwned and "Equip" or Format.short(c.Cost)),
+			Price = isEq and "EQUIPPED" or (isOwned and "Equip" or ("\u{1FA99} " .. Format.short(c.Cost))),
 			Color = c.Color,
+			Icon = "\u{1F4A1}",
 			Order = i,
+			State = isEq and "equipped" or (isOwned and "owned" or (coins >= c.Cost and "buy" or "locked")),
 			OnBuy = function()
 				local ok, msg = Net.func("BuyColor"):InvokeServer(c.Name)
-				UIKit.toast(msg, ok and "good" or "bad")
+				UIKit.toast(msg or "", ok and "good" or "bad")
 			end,
 		})
 	end
@@ -2608,34 +2844,18 @@ end
 ClientState.watch("OwnedColors", rebuildColors)
 ClientState.watch("EquippedColor", rebuildColors)
 
-local store = UIKit.panel(menu, "Store", UDim2.fromOffset(680, 440), Vector2.new(200, 200))
+store = UIKit.panel(menu, "Store", UDim2.fromOffset(760, 500), Vector2.new(220, 260), "\u{1F6D2}")
 local function rebuildStore()
-	clear(store.Content)
-	local order = 0
-	local function add(name: string, info, isPass: boolean)
-		order += 1
-		local owned = isPass and player:GetAttribute("Pass_" .. name)
-		UIKit.card(store.Content, {
-			Title = info.Title,
-			Desc = info.Desc,
-			Price = owned and "OWNED" or UIKit.robux(info.Price),
-			Color = info.Color,
-			Order = order,
-			OnBuy = function()
-				if isPass then
-					UIKit.promptPass(name)
-				else
-					UIKit.promptProduct(name)
-				end
-			end,
-		})
-	end
-	for _, name in { "VIP", "BrightFlashlight", "MarathonLungs", "MonsterSense" } do
-		add(name, Config.PassInfo[name], true)
-	end
-	for _, name in { "SecondChance", "Batteries", "CoinsSmall", "CoinsLarge" } do
-		add(name, Config.ProductInfo[name], false)
-	end
+	UIKit.storeCards(store.Content, {
+		{ kind = "product", name = "SecondChance", icon = "\u{2764}\u{FE0F}", badge = "POPULAR" },
+		{ kind = "pass", name = "VIP", icon = "\u{1F451}" },
+		{ kind = "pass", name = "BrightFlashlight", icon = "\u{1F526}", badge = "BEST" },
+		{ kind = "pass", name = "MarathonLungs", icon = "\u{1F3C3}" },
+		{ kind = "pass", name = "MonsterSense", icon = "\u{1F441}\u{FE0F}" },
+		{ kind = "product", name = "Batteries", icon = "\u{1F50B}" },
+		{ kind = "product", name = "CoinsSmall", icon = "\u{1FA99}" },
+		{ kind = "product", name = "CoinsLarge", icon = "\u{1F4B0}", badge = "VALUE" },
+	})
 end
 rebuildStore()
 player.AttributeChanged:Connect(function(attr)
@@ -2643,9 +2863,20 @@ player.AttributeChanged:Connect(function(attr)
 		rebuildStore()
 	end
 end)
+local colorsDirty = false
+ClientState.watch("Coins", function()
+	if colorsDirty then
+		return
+	end
+	colorsDirty = true
+	task.delay(0.6, function()
+		colorsDirty = false
+		rebuildColors()
+	end)
+end)
 
-UIKit.menuButton(menu, "Store", "gold", UDim2.new(0, 20, 0.4, 0), store.toggle)
-UIKit.menuButton(menu, "Light", "accent", UDim2.new(0, 20, 0.4, 60), colors.toggle)
+UIKit.tile(menu, "\u{1F6D2}", "Store", "gold", UDim2.new(0, 30, 0.36, 0), store.toggle)
+UIKit.tile(menu, "\u{1F526}", "Light", "accent", UDim2.new(0, 128, 0.36, 0), colors.toggle)
 
 -- Intro
 task.spawn(function()
@@ -2657,11 +2888,20 @@ end)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="22">
+        <Item class="ModuleScript" referent="23">
           <Properties>
             <string name="Name">UIKit</string>
-            <string name="Source"><![CDATA[-- UIKit: polished, consistent UI built from code (rounded panels, gradient
--- buttons with springy hover, toasts, shop cards, purchase prompts).
+            <string name="Source"><![CDATA[-- UIKit v2: polished, responsive game UI built from code.
+-- Design rules (from Roblox's UI/UX guidance and top simulator games):
+--  * One scale for every screen: UIScale = viewport height / 1080 (clamped), so
+--    phones and 4K monitors get the same layout.
+--  * Buttons sit in containers with a drop shadow, a glossy highlight and a
+--    dark outline, so they read as pressable 3D tiles.
+--  * Headers are bigger and bolder than body text. Fixed text sizes per role,
+--    never random TextScaled sizes.
+--  * Every currency has a "+" that opens the store; every card shows its state
+--    (owned, equipped, can't afford) by colour.
+--  * Motion: springy hover/press, panels pop in, numbers count up, toasts pop.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -2670,6 +2910,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -2679,23 +2920,19 @@ local UIKit = {}
 UIKit.Theme = {
 	Primary = Color3.fromRGB(255, 170, 60),
 	Accent = Color3.fromRGB(90, 200, 255),
-	Dark = Color3.fromRGB(24, 22, 38),
-	Panel = Color3.fromRGB(36, 33, 56),
+	Dark = Color3.fromRGB(22, 20, 34),
+	Panel = Color3.fromRGB(34, 31, 52),
 	Text = Color3.fromRGB(255, 255, 255),
-	Good = Color3.fromRGB(90, 220, 120),
-	Bad = Color3.fromRGB(240, 80, 90),
+	Muted = Color3.fromRGB(190, 190, 210),
+	Good = Color3.fromRGB(80, 220, 110),
+	Bad = Color3.fromRGB(240, 75, 85),
 	Gold = Color3.fromRGB(255, 205, 70),
+	Disabled = Color3.fromRGB(110, 110, 125),
 	Font = Enum.Font.FredokaOne,
 	BodyFont = Enum.Font.GothamBold,
 }
 
-local COLOR_NAMES = {
-	gold = "Gold",
-	good = "Good",
-	bad = "Bad",
-	accent = "Accent",
-	primary = "Primary",
-}
+local COLOR_NAMES = { gold = "Gold", good = "Good", bad = "Bad", accent = "Accent", primary = "Primary", disabled = "Disabled" }
 
 function UIKit.setTheme(t: { [string]: any })
 	for k, v in t do
@@ -2711,7 +2948,16 @@ local function color(c: any): Color3
 end
 UIKit.color = color
 
--- Sounds (built into every Roblox client, no uploads needed) -------------
+local function darker(c: Color3, a: number): Color3
+	return c:Lerp(Color3.new(0, 0, 0), a)
+end
+local function lighter(c: Color3, a: number): Color3
+	return c:Lerp(Color3.new(1, 1, 1), a)
+end
+UIKit.darker = darker
+UIKit.lighter = lighter
+
+-- Sounds (built into every Roblox client) -------------------------------------
 local SOUNDS = {
 	click = "rbxasset://sounds/button.wav",
 	ping = "rbxasset://sounds/electronicpingshort.wav",
@@ -2719,7 +2965,6 @@ local SOUNDS = {
 	land = "rbxasset://sounds/action_jump_land.mp3",
 	splash = "rbxasset://sounds/impact_water.mp3",
 }
-
 function UIKit.sound(name: string, volume: number?, pitch: number?)
 	local s = Instance.new("Sound")
 	s.SoundId = SOUNDS[name] or name
@@ -2730,16 +2975,19 @@ function UIKit.sound(name: string, volume: number?, pitch: number?)
 	s.Ended:Once(function()
 		s:Destroy()
 	end)
-	task.delay(5, function()
-		if s.Parent then
-			s:Destroy()
-		end
-	end)
 end
 
--- Primitives -------------------------------------------------------------
+-- Primitives -------------------------------------------------------------------
 function UIKit.corner(inst: Instance, radius: number?)
-	local c = Instance.new("UICorner")
+	-- reuse an existing corner so re-rounding a button (and its gloss) works
+	local c = inst:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
+	local gl = inst:FindFirstChild("Gloss")
+	if gl then
+		local gc = gl:FindFirstChildOfClass("UICorner")
+		if gc then
+			gc.CornerRadius = UDim.new(0, math.max(0, (radius or 12) - 2))
+		end
+	end
 	c.CornerRadius = UDim.new(0, radius or 12)
 	c.Parent = inst
 	return c
@@ -2756,6 +3004,12 @@ function UIKit.stroke(inst: Instance, c: Color3?, thickness: number?, transparen
 end
 
 function UIKit.gradient(inst: Instance, top: Color3, bottom: Color3, rotation: number?)
+	-- UIGradient colours MULTIPLY the background. When the gradient carries real
+	-- colours (not a white->grey shade), the background must be white or the
+	-- result turns muddy/black.
+	if inst:IsA("GuiObject") and (top.R + top.G + top.B) < 2.7 then
+		(inst :: any).BackgroundColor3 = Color3.new(1, 1, 1)
+	end
 	local g = Instance.new("UIGradient")
 	g.Color = ColorSequence.new(top, bottom)
 	g.Rotation = rotation or 90
@@ -2773,6 +3027,26 @@ function UIKit.padding(inst: Instance, px: number)
 	return p
 end
 
+-- Every ScreenGui gets a UIScale tied to screen height.
+local scales: { UIScale } = {}
+local function screenScale(): number
+	local camera = workspace.CurrentCamera
+	local h = camera and camera.ViewportSize.Y or 1080
+	return math.clamp(h / 1080, 0.55, 1.35)
+end
+UIKit.screenScale = screenScale
+do
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			local s = screenScale()
+			for _, sc in scales do
+				sc.Scale = s
+			end
+		end)
+	end
+end
+
 function UIKit.screen(name: string, order: number?): ScreenGui
 	local existing = playerGui:FindFirstChild(name)
 	if existing then
@@ -2784,6 +3058,10 @@ function UIKit.screen(name: string, order: number?): ScreenGui
 	g.IgnoreGuiInset = true
 	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	g.DisplayOrder = order or 0
+	local sc = Instance.new("UIScale")
+	sc.Scale = screenScale()
+	sc.Parent = g
+	table.insert(scales, sc)
 	g.Parent = playerGui
 	return g
 end
@@ -2801,7 +3079,8 @@ function UIKit.frame(parent: Instance, props: { [string]: any }?): Frame
 	return f
 end
 
-function UIKit.label(parent: Instance, text: string, props: { [string]: any }?): TextLabel
+-- Text label. props.MaxText caps TextScaled size (at 1080p) so sizes stay consistent.
+function UIKit.label(parent: Instance, text: string, props: { [string]: any }?, outline: number?): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
 	l.Text = text
@@ -2809,64 +3088,127 @@ function UIKit.label(parent: Instance, text: string, props: { [string]: any }?):
 	l.Font = UIKit.Theme.Font
 	l.TextScaled = true
 	l.Size = UDim2.fromScale(1, 1)
+	local maxText = 40
 	if props then
 		for k, v in props do
-			(l :: any)[k] = v
+			if k == "MaxText" then
+				maxText = v
+			else
+				(l :: any)[k] = v
+			end
 		end
 	end
-	local s = Instance.new("UIStroke")
-	s.Thickness = 1.5
-	s.Transparency = 0.35
-	s.Parent = l
+	if l.TextScaled then
+		local c = Instance.new("UITextSizeConstraint")
+		c.MaxTextSize = maxText
+		c.MinTextSize = 8
+		c.Parent = l
+	end
+	if (outline or 2) > 0 then
+		local s = Instance.new("UIStroke")
+		s.Thickness = outline or 2
+		s.Color = Color3.fromRGB(10, 8, 18)
+		s.Transparency = 0.15
+		s.Parent = l
+	end
 	l.Parent = parent
 	return l
 end
 
--- Springy gradient button.
-function UIKit.button(parent: Instance, text: string, c: any, onClick: () -> (), props: { [string]: any }?): TextButton
+-- Drop shadow under a frame (a dark copy offset down).
+function UIKit.shadow(target: GuiObject, radius: number?, offset: number?)
+	local sh = Instance.new("Frame")
+	sh.Name = "Shadow"
+	sh.BackgroundColor3 = Color3.new(0, 0, 0)
+	sh.BackgroundTransparency = 0.55
+	sh.BorderSizePixel = 0
+	sh.Size = target.Size
+	sh.Position = target.Position + UDim2.fromOffset(0, offset or 5)
+	sh.AnchorPoint = target.AnchorPoint
+	sh.ZIndex = math.max(0, target.ZIndex - 1)
+	sh.Visible = target.Visible
+	UIKit.corner(sh, radius or 12)
+	sh.Parent = target.Parent
+	target:GetPropertyChangedSignal("Visible"):Connect(function()
+		sh.Visible = target.Visible
+	end)
+	target:GetPropertyChangedSignal("Position"):Connect(function()
+		sh.Position = target.Position + UDim2.fromOffset(0, offset or 5)
+	end)
+	target:GetPropertyChangedSignal("Size"):Connect(function()
+		sh.Size = target.Size
+	end)
+	return sh
+end
+
+-- Glossy highlight across the top of a button/tile.
+local function gloss(target: GuiObject, radius: number)
+	local g = Instance.new("Frame")
+	g.Name = "Gloss"
+	g.BackgroundColor3 = Color3.new(1, 1, 1)
+	g.BackgroundTransparency = 0.78
+	g.BorderSizePixel = 0
+	g.Size = UDim2.new(1, -8, 0.42, 0)
+	g.Position = UDim2.fromOffset(4, 3)
+	g.ZIndex = target.ZIndex
+	UIKit.corner(g, radius)
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Transparency = NumberSequence.new(0.1, 1)
+	grad.Parent = g
+	g.Parent = target
+	return g
+end
+
+local springInfo = TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local function springy(b: GuiButton)
+	local scale = Instance.new("UIScale")
+	scale.Parent = b
+	b.MouseEnter:Connect(function()
+		TweenService:Create(scale, springInfo, { Scale = 1.06 }):Play()
+	end)
+	b.MouseLeave:Connect(function()
+		TweenService:Create(scale, springInfo, { Scale = 1 }):Play()
+	end)
+	b.MouseButton1Down:Connect(function()
+		TweenService:Create(scale, springInfo, { Scale = 0.92 }):Play()
+	end)
+	b.MouseButton1Up:Connect(function()
+		TweenService:Create(scale, springInfo, { Scale = 1 }):Play()
+	end)
+	return scale
+end
+
+-- Chunky glossy button. textSize is at 1080p.
+function UIKit.button(parent: Instance, text: string, c: any, onClick: () -> (), props: { [string]: any }?, textSize: number?): TextButton
 	local base = color(c)
 	local b = Instance.new("TextButton")
 	b.AutoButtonColor = false
-	b.BackgroundColor3 = Color3.new(1, 1, 1)
+	b.BackgroundColor3 = base
 	b.Text = text
 	b.TextColor3 = Color3.new(1, 1, 1)
 	b.Font = UIKit.Theme.Font
-	b.TextScaled = true
+	b.TextScaled = false
+	b.TextSize = textSize or 24
 	b.BorderSizePixel = 0
-	b.Size = UDim2.fromOffset(160, 50)
+	b.Size = UDim2.fromOffset(170, 56)
+	b.ZIndex = 2
 	if props then
 		for k, v in props do
 			(b :: any)[k] = v
 		end
 	end
 	UIKit.corner(b, 12)
-	UIKit.gradient(b, base:Lerp(Color3.new(1, 1, 1), 0.25), base:Lerp(Color3.new(0, 0, 0), 0.2))
-	UIKit.stroke(b, base:Lerp(Color3.new(0, 0, 0), 0.55), 3)
+	UIKit.gradient(b, Color3.new(1, 1, 1), Color3.fromRGB(190, 190, 190))
+	UIKit.stroke(b, darker(base, 0.55), 3)
 	local ts = Instance.new("UIStroke")
 	ts.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	ts.Color = darker(base, 0.65)
 	ts.Thickness = 2
-	ts.Transparency = 0.2
 	ts.Parent = b
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0.15, 0)
-	pad.PaddingBottom = UDim.new(0.15, 0)
-	pad.PaddingLeft = UDim.new(0.06, 0)
-	pad.PaddingRight = UDim.new(0.06, 0)
-	pad.Parent = b
-	local scale = Instance.new("UIScale")
-	scale.Parent = b
-	local info = TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	b.MouseEnter:Connect(function()
-		TweenService:Create(scale, info, { Scale = 1.06 }):Play()
-	end)
-	b.MouseLeave:Connect(function()
-		TweenService:Create(scale, info, { Scale = 1 }):Play()
-	end)
-	b.MouseButton1Down:Connect(function()
-		TweenService:Create(scale, info, { Scale = 0.94 }):Play()
-	end)
+	gloss(b, 10)
+	springy(b)
 	b.Activated:Connect(function()
-		TweenService:Create(scale, info, { Scale = 1 }):Play()
 		UIKit.sound("click", 0.4)
 		onClick()
 	end)
@@ -2874,40 +3216,190 @@ function UIKit.button(parent: Instance, text: string, c: any, onClick: () -> (),
 	return b
 end
 
--- Toasts -----------------------------------------------------------------
+function UIKit.setButtonColor(b: TextButton, c: any)
+	local base = color(c)
+	b.BackgroundColor3 = base
+	for _, s in b:GetChildren() do
+		if s:IsA("UIStroke") then
+			s.Color = darker(base, s.ApplyStrokeMode == Enum.ApplyStrokeMode.Border and 0.55 or 0.65)
+		end
+	end
+end
+
+-- Square menu tile: big icon + small label (the standard simulator side menu).
+function UIKit.tile(parent: Instance, icon: string, text: string, c: any, position: UDim2, onClick: () -> (), size: number?): TextButton
+	local base = color(c)
+	local s = size or 86
+	local b = Instance.new("TextButton")
+	b.AutoButtonColor = false
+	b.Text = ""
+	b.BackgroundColor3 = base
+	b.BorderSizePixel = 0
+	b.Size = UDim2.fromOffset(s, s)
+	b.Position = position
+	b.ZIndex = 2
+	UIKit.corner(b, 16)
+	UIKit.gradient(b, Color3.new(1, 1, 1), Color3.fromRGB(175, 175, 175))
+	UIKit.stroke(b, darker(base, 0.6), 3)
+	gloss(b, 14)
+	b.Parent = parent
+	UIKit.shadow(b, 16, 5)
+	UIKit.label(b, icon, { Size = UDim2.new(1, 0, 0.6, 0), Position = UDim2.fromScale(0, 0.05), ZIndex = 3, MaxText = 42 }, 0)
+	UIKit.label(b, text, { Size = UDim2.new(1, -6, 0.28, 0), Position = UDim2.new(0, 3, 0.66, 0), ZIndex = 3, MaxText = 18 }, 2)
+	springy(b)
+	b.Activated:Connect(function()
+		UIKit.sound("click", 0.4)
+		onClick()
+	end)
+	return b
+end
+
+-- Animated number (counts smoothly to new values).
+function UIKit.counter(label: TextLabel, formatter: ((number) -> string)?)
+	local fmt = formatter or Format.short
+	local value = Instance.new("NumberValue")
+	value.Value = 0
+	value.Changed:Connect(function(v)
+		label.Text = fmt(v)
+	end)
+	label.Text = fmt(0)
+	local api = {}
+	function api.set(target: number, instant: boolean?)
+		if instant or math.abs(target - value.Value) < 1 then
+			value.Value = target
+			return
+		end
+		TweenService:Create(value, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { Value = target }):Play()
+	end
+	return api
+end
+
+-- Currency bar: icon badge + animated value + optional "+" store shortcut.
+function UIKit.currency(parent: Instance, icon: string, c: any, position: UDim2, onPlus: (() -> ())?, width: number?)
+	local col = color(c)
+	local f = UIKit.frame(parent, {
+		Size = UDim2.fromOffset(width or 240, 52),
+		Position = position,
+		BackgroundColor3 = UIKit.Theme.Dark,
+		BackgroundTransparency = 0.1,
+		ZIndex = 2,
+	})
+	UIKit.corner(f, 26)
+	UIKit.stroke(f, darker(col, 0.2), 3)
+	UIKit.gradient(f, lighter(UIKit.Theme.Dark, 0.12), UIKit.Theme.Dark)
+	UIKit.shadow(f, 26, 4)
+	local badge = UIKit.frame(f, { Size = UDim2.fromOffset(60, 60), Position = UDim2.new(0, -10, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = col, ZIndex = 3 })
+	UIKit.corner(badge, 30)
+	UIKit.stroke(badge, darker(col, 0.55), 3)
+	UIKit.gradient(badge, Color3.new(1, 1, 1), Color3.fromRGB(180, 180, 180))
+	UIKit.label(badge, icon, { Size = UDim2.fromScale(0.76, 0.76), Position = UDim2.fromScale(0.12, 0.12), ZIndex = 4, MaxText = 32 }, 0)
+	local value = UIKit.label(f, "0", {
+		Size = UDim2.new(1, onPlus and -112 or -68, 0, 34),
+		Position = UDim2.new(0, 58, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 3,
+		MaxText = 30,
+	})
+	if onPlus then
+		local plus = UIKit.button(f, "+", "good", onPlus, { Size = UDim2.fromOffset(42, 42), Position = UDim2.new(1, -48, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 3 }, 30)
+		UIKit.corner(plus, 21)
+		plus.Name = "Plus"
+	end
+	return value, UIKit.counter(value), f
+end
+
+function UIKit.pill(screen: Instance, icon: string, c: any, position: UDim2, width: number?): TextLabel
+	local label = UIKit.currency(screen, icon, c, position, nil, width)
+	return label
+end
+
+function UIKit.menuButton(screen: Instance, text: string, c: any, position: UDim2, onClick: () -> ()): TextButton
+	return UIKit.button(screen, text, c, onClick, { Size = UDim2.fromOffset(130, 54), Position = position }, 22)
+end
+
+-- Progress bar with label.
+function UIKit.bar(parent: Instance, c: any, position: UDim2, size: UDim2, anchor: Vector2?)
+	local col = color(c)
+	local f = UIKit.frame(parent, { Size = size, Position = position, AnchorPoint = anchor or Vector2.zero, BackgroundColor3 = UIKit.Theme.Dark, BackgroundTransparency = 0.1, ZIndex = 2 })
+	UIKit.corner(f, 14)
+	UIKit.stroke(f, darker(col, 0.3), 3)
+	UIKit.shadow(f, 14, 4)
+	local fill = UIKit.frame(f, { Size = UDim2.fromScale(0.02, 1), BackgroundColor3 = col, ZIndex = 3 })
+	UIKit.corner(fill, 14)
+	UIKit.gradient(fill, lighter(col, 0.35), darker(col, 0.15))
+	local text = UIKit.label(f, "", { Size = UDim2.new(1, -16, 0.78, 0), Position = UDim2.new(0, 8, 0.11, 0), ZIndex = 4, MaxText = 24 })
+	local api = {}
+	function api.set(ratio: number, label: string?)
+		TweenService:Create(fill, TweenInfo.new(0.2), { Size = UDim2.fromScale(math.clamp(ratio, 0.02, 1), 1) }):Play()
+		if label then
+			text.Text = label
+		end
+	end
+	api.Frame = f
+	api.Fill = fill
+	api.Text = text
+	return api
+end
+
+-- Toasts: pop in under the top bar, stacked.
 local toastHolder: Frame? = nil
+local TOAST_ICONS = { gold = "\u{2B50}", good = "\u{2705}", bad = "\u{26A0}\u{FE0F}", accent = "\u{1F514}", primary = "\u{2728}" }
 function UIKit.toast(text: string, c: any?)
 	local screen = UIKit.screen("Toasts", 50)
 	if not toastHolder then
 		local h = UIKit.frame(screen, {
 			Name = "Holder",
 			BackgroundTransparency = 1,
-			Size = UDim2.new(0, 420, 0, 300),
-			Position = UDim2.new(0.5, 0, 0, 70),
+			Size = UDim2.fromOffset(460, 420),
+			Position = UDim2.new(0.5, 0, 0, 110),
 			AnchorPoint = Vector2.new(0.5, 0),
 		})
 		local list = Instance.new("UIListLayout")
 		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		list.Padding = UDim.new(0, 6)
+		list.Padding = UDim.new(0, 8)
 		list.SortOrder = Enum.SortOrder.LayoutOrder
 		list.Parent = h
 		toastHolder = h
 	end
+	-- never stack more than 4 toasts; drop exact repeats that are still on screen
+	local shown = {}
+	for _, child in (toastHolder :: Frame):GetChildren() do
+		if child:IsA("Frame") then
+			table.insert(shown, child)
+			if child:GetAttribute("Text") == text then
+				return
+			end
+		end
+	end
+	table.sort(shown, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	while #shown >= 4 do
+		table.remove(shown, 1):Destroy()
+	end
 	local col = color(c or "accent")
 	local f = UIKit.frame(toastHolder :: Frame, {
-		Size = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.fromOffset(450, #text > 34 and 68 or 52),
 		BackgroundColor3 = UIKit.Theme.Dark,
-		BackgroundTransparency = 0.1,
+		BackgroundTransparency = 0.05,
+		LayoutOrder = math.floor(os.clock() * 1000),
 		ClipsDescendants = true,
-		LayoutOrder = math.floor(os.clock() * 100),
 	})
-	UIKit.corner(f, 10)
-	UIKit.stroke(f, col, 2)
-	UIKit.label(f, text, { TextColor3 = col, Size = UDim2.new(1, -20, 1, -10), Position = UDim2.fromOffset(10, 5) })
+	f:SetAttribute("Text", text)
+	UIKit.corner(f, 14)
+	UIKit.stroke(f, col, 2.5)
+	local accent = UIKit.frame(f, { Size = UDim2.new(0, 50, 1, 0), BackgroundColor3 = col })
+	UIKit.corner(accent, 14)
+	UIKit.label(accent, TOAST_ICONS[c or "accent"] or "\u{2728}", { Size = UDim2.fromScale(0.76, 0.76), Position = UDim2.fromScale(0.12, 0.12), MaxText = 26 }, 0)
+	UIKit.label(f, text, { Size = UDim2.new(1, -70, 1, -12), Position = UDim2.new(0, 60, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Font = UIKit.Theme.BodyFont, MaxText = 22 })
 	UIKit.sound("ping", 0.3, 1.2)
-	TweenService:Create(f, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = UDim2.new(1, 0, 0, 44) }):Play()
-	task.delay(3, function()
-		local t = TweenService:Create(f, TweenInfo.new(0.25), { Size = UDim2.new(1, 0, 0, 0) })
+	local sc = Instance.new("UIScale")
+	sc.Scale = 0.6
+	sc.Parent = f
+	TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	task.delay(3.2, function()
+		local t = TweenService:Create(f, TweenInfo.new(0.25), { BackgroundTransparency = 1, Size = UDim2.fromOffset(450, 0) })
 		t:Play()
 		t.Completed:Wait()
 		f:Destroy()
@@ -2918,57 +3410,61 @@ Net.event("Toast").OnClientEvent:Connect(function(text, c)
 	UIKit.toast(text, c)
 end)
 
--- Panels -------------------------------------------------------------------
+-- Panels -------------------------------------------------------------------------
 local openPanel: any = nil
 
 export type Panel = { Frame: Frame, Content: ScrollingFrame, open: () -> (), close: () -> (), toggle: () -> (), isOpen: () -> boolean }
 
-function UIKit.panel(screen: ScreenGui, title: string, size: UDim2?, grid: Vector2?): Panel
+function UIKit.panel(screen: ScreenGui, title: string, size: UDim2?, grid: Vector2?, icon: string?): Panel
 	local frame = UIKit.frame(screen, {
 		Name = title .. "Panel",
-		Size = size or UDim2.fromOffset(620, 420),
-		Position = UDim2.fromScale(0.5, 0.5),
+		Size = size or UDim2.fromOffset(720, 480),
+		Position = UDim2.fromScale(0.5, 0.53),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = UIKit.Theme.Panel,
 		Visible = false,
+		ZIndex = 10,
 	})
-	UIKit.corner(frame, 18)
-	UIKit.stroke(frame, UIKit.Theme.Primary, 4)
-	UIKit.gradient(frame, UIKit.Theme.Panel:Lerp(Color3.new(1, 1, 1), 0.06), UIKit.Theme.Panel:Lerp(Color3.new(0, 0, 0), 0.25))
-	local aspect = Instance.new("UIScale")
-	aspect.Parent = frame
+	UIKit.corner(frame, 22)
+	UIKit.stroke(frame, darker(UIKit.Theme.Primary, 0.35), 4)
+	UIKit.gradient(frame, lighter(UIKit.Theme.Panel, 0.08), darker(UIKit.Theme.Panel, 0.25))
+	local pop = Instance.new("UIScale")
+	pop.Parent = frame
+	UIKit.shadow(frame, 22, 8)
 
-	local header = UIKit.frame(frame, {
-		Size = UDim2.new(1, 0, 0, 56),
-		BackgroundColor3 = UIKit.Theme.Primary,
-	})
+	local header = UIKit.frame(frame, { Size = UDim2.new(1, -24, 0, 62), Position = UDim2.fromOffset(12, -22), BackgroundColor3 = UIKit.Theme.Primary, ZIndex = 11 })
 	UIKit.corner(header, 18)
-	UIKit.gradient(header, UIKit.Theme.Primary:Lerp(Color3.new(1, 1, 1), 0.2), UIKit.Theme.Primary:Lerp(Color3.new(0, 0, 0), 0.2))
-	UIKit.label(header, title, { Size = UDim2.new(1, -120, 1, -12), Position = UDim2.fromOffset(20, 6), TextXAlignment = Enum.TextXAlignment.Left })
+	UIKit.stroke(header, darker(UIKit.Theme.Primary, 0.55), 4)
+	UIKit.gradient(header, Color3.new(1, 1, 1), Color3.fromRGB(185, 185, 185))
+	gloss(header, 16)
+	UIKit.label(header, (icon and (icon .. "  ") or "") .. title, { Size = UDim2.new(1, -110, 0, 40), Position = UDim2.new(0, 20, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12, MaxText = 38 }, 3)
 
 	local content = Instance.new("ScrollingFrame")
 	content.BackgroundTransparency = 1
 	content.BorderSizePixel = 0
-	content.Size = UDim2.new(1, -24, 1, -72)
-	content.Position = UDim2.fromOffset(12, 64)
-	content.ScrollBarThickness = 6
+	content.Size = UDim2.new(1, -28, 1, -64)
+	content.Position = UDim2.fromOffset(14, 52)
+	content.ScrollBarThickness = 8
+	content.ScrollBarImageColor3 = UIKit.Theme.Primary
 	content.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	content.CanvasSize = UDim2.new()
+	content.ZIndex = 11
 	content.Parent = frame
 	if grid then
 		local g = Instance.new("UIGridLayout")
 		g.CellSize = UDim2.fromOffset(grid.X, grid.Y)
-		g.CellPadding = UDim2.fromOffset(10, 10)
+		g.CellPadding = UDim2.fromOffset(14, 16)
 		g.SortOrder = Enum.SortOrder.LayoutOrder
 		g.HorizontalAlignment = Enum.HorizontalAlignment.Center
 		g.Parent = content
 	else
 		local l = Instance.new("UIListLayout")
-		l.Padding = UDim.new(0, 8)
+		l.Padding = UDim.new(0, 10)
 		l.SortOrder = Enum.SortOrder.LayoutOrder
+		l.HorizontalAlignment = Enum.HorizontalAlignment.Center
 		l.Parent = content
 	end
-	UIKit.padding(content, 6)
+	UIKit.padding(content, 10)
 
 	local panel: any = {}
 	panel.Frame = frame
@@ -2981,7 +3477,7 @@ function UIKit.panel(screen: ScreenGui, title: string, size: UDim2?, grid: Vecto
 		if not frame.Visible then
 			return
 		end
-		local t = TweenService:Create(aspect, TweenInfo.new(0.12), { Scale = 0.85 })
+		local t = TweenService:Create(pop, TweenInfo.new(0.1), { Scale = 0.85 })
 		t:Play()
 		t.Completed:Wait()
 		frame.Visible = false
@@ -2994,10 +3490,10 @@ function UIKit.panel(screen: ScreenGui, title: string, size: UDim2?, grid: Vecto
 			openPanel.close()
 		end
 		openPanel = panel
-		aspect.Scale = 0.85 * (frame:GetAttribute("FitScale") or 1)
+		pop.Scale = 0.8
 		frame.Visible = true
 		UIKit.sound("swoosh", 0.3)
-		TweenService:Create(aspect, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = frame:GetAttribute("FitScale") or 1 }):Play()
+		TweenService:Create(pop, TweenInfo.new(0.28, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
 	function panel.toggle()
 		if frame.Visible then
@@ -3007,69 +3503,53 @@ function UIKit.panel(screen: ScreenGui, title: string, size: UDim2?, grid: Vecto
 		end
 	end
 
-	UIKit.button(header, "X", "bad", function()
+	local close = UIKit.button(frame, "\u{2715}", "bad", function()
 		panel.close()
-	end, { Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -52, 0, 6) })
-
-	-- shrink on small (phone) screens
-	local camera = workspace.CurrentCamera
-	local function fit()
-		local vp = camera.ViewportSize
-		local base = (size and size.X.Offset > 0) and size.X.Offset or 620
-		local s = math.min(1, (vp.X - 20) / base, (vp.Y - 20) / ((size and size.Y.Offset > 0) and size.Y.Offset or 420))
-		frame:SetAttribute("FitScale", s)
-		if frame.Visible then
-			aspect.Scale = s
-		end
-	end
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
-	fit()
+	end, { Size = UDim2.fromOffset(52, 52), Position = UDim2.new(1, -30, 0, -30), ZIndex = 13 }, 26)
+	UIKit.corner(close, 26)
 	return panel
 end
 
--- A card for shop grids.
-function UIKit.card(parent: Instance, info: { Title: string, Desc: string?, Price: string, Color: any?, Order: number?, OnBuy: () -> () }): { Frame: Frame, Button: TextButton, Title: TextLabel }
+-- Shop card. info.State: "buy" | "owned" | "equipped" | "locked" | "maxed"
+function UIKit.card(parent: Instance, info: { [string]: any })
 	local col = color(info.Color or "primary")
-	local f = UIKit.frame(parent, { BackgroundColor3 = UIKit.Theme.Dark, LayoutOrder = info.Order or 0 })
-	UIKit.corner(f, 14)
-	UIKit.stroke(f, col, 3)
-	UIKit.gradient(f, UIKit.Theme.Dark:Lerp(col, 0.18), UIKit.Theme.Dark)
-	local title = UIKit.label(f, info.Title, { Size = UDim2.new(1, -16, 0.28, 0), Position = UDim2.new(0, 8, 0.05, 0), TextColor3 = col })
+	local f = UIKit.frame(parent, { BackgroundColor3 = UIKit.Theme.Dark, LayoutOrder = info.Order or 0, ZIndex = 12 })
+	UIKit.corner(f, 16)
+	UIKit.stroke(f, darker(col, 0.25), 3)
+	UIKit.gradient(f, UIKit.Theme.Dark:Lerp(col, 0.3), UIKit.Theme.Dark)
+	local bubble = UIKit.frame(f, { Size = UDim2.new(0.4, 0, 0.4, 0), Position = UDim2.new(0.5, 0, 0.06, 0), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = col, ZIndex = 13 })
+	local ar = Instance.new("UIAspectRatioConstraint")
+	ar.AspectRatio = 1
+	ar.Parent = bubble
+	UIKit.corner(bubble, 200)
+	UIKit.stroke(bubble, darker(col, 0.5), 3)
+	UIKit.gradient(bubble, Color3.new(1, 1, 1), Color3.fromRGB(170, 170, 170))
+	UIKit.label(bubble, info.Icon or "\u{2728}", { Size = UDim2.fromScale(0.72, 0.72), Position = UDim2.fromScale(0.14, 0.14), ZIndex = 14, MaxText = 48 }, 0)
+	local title = UIKit.label(f, info.Title, { Size = UDim2.new(1, -14, 0.12, 0), Position = UDim2.new(0, 7, 0.49, 0), ZIndex = 13, MaxText = 26 })
 	if info.Desc then
 		UIKit.label(f, info.Desc, {
-			Size = UDim2.new(1, -16, 0.32, 0),
-			Position = UDim2.new(0, 8, 0.34, 0),
+			Size = UDim2.new(1, -16, 0.15, 0),
+			Position = UDim2.new(0, 8, 0.62, 0),
 			Font = UIKit.Theme.BodyFont,
-			TextColor3 = Color3.fromRGB(220, 220, 235),
-		})
+			TextColor3 = UIKit.Theme.Muted,
+			TextWrapped = true,
+			ZIndex = 13,
+			MaxText = 16,
+		}, 1)
 	end
-	local btn = UIKit.button(f, info.Price, col, info.OnBuy, { Size = UDim2.new(1, -16, 0.26, 0), Position = UDim2.new(0, 8, 0.7, 0) })
+	local state = info.State or "buy"
+	local btnColor = (state == "equipped" and "good") or (state == "owned" and "accent") or ((state == "locked" or state == "maxed") and "disabled") or col
+	local btn = UIKit.button(f, info.Price, btnColor, info.OnBuy, { Size = UDim2.new(1, -16, 0.17, 0), Position = UDim2.new(0, 8, 0.8, 0), ZIndex = 13 }, 20)
+	if info.Badge then
+		local badge = UIKit.frame(f, { Size = UDim2.fromOffset(78, 26), Position = UDim2.new(1, -4, 0, -10), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = UIKit.Theme.Bad, ZIndex = 15, Rotation = 6 })
+		UIKit.corner(badge, 8)
+		UIKit.stroke(badge, darker(UIKit.Theme.Bad, 0.5), 2)
+		UIKit.label(badge, info.Badge, { ZIndex = 16, MaxText = 16 }, 1.5)
+	end
 	return { Frame = f, Button = btn, Title = title }
 end
 
--- HUD pill showing a value (coins, stage...).
-function UIKit.pill(screen: ScreenGui, icon: string, c: any, position: UDim2, width: number?): TextLabel
-	local col = color(c)
-	local f = UIKit.frame(screen, {
-		Size = UDim2.fromOffset(width or 200, 46),
-		Position = position,
-		BackgroundColor3 = UIKit.Theme.Dark,
-		BackgroundTransparency = 0.15,
-	})
-	UIKit.corner(f, 23)
-	UIKit.stroke(f, col, 3)
-	local iconFrame = UIKit.frame(f, { Size = UDim2.fromOffset(46, 46), BackgroundColor3 = col })
-	UIKit.corner(iconFrame, 23)
-	UIKit.label(iconFrame, icon, { Size = UDim2.fromScale(0.7, 0.7), Position = UDim2.fromScale(0.15, 0.15) })
-	return UIKit.label(f, "0", { Size = UDim2.new(1, -62, 0.7, 0), Position = UDim2.new(0, 54, 0.15, 0), TextXAlignment = Enum.TextXAlignment.Left })
-end
-
--- Side menu button with an emoji/short icon.
-function UIKit.menuButton(screen: ScreenGui, text: string, c: any, position: UDim2, onClick: () -> ()): TextButton
-	return UIKit.button(screen, text, c, onClick, { Size = UDim2.fromOffset(110, 52), Position = position })
-end
-
--- Purchases ------------------------------------------------------------------
+-- Purchases --------------------------------------------------------------------
 function UIKit.promptPass(name: string)
 	local id = Config.GamePasses[name]
 	if not id or id <= 0 then
@@ -3092,7 +3572,6 @@ function UIKit.promptProduct(name: string)
 	MarketplaceService:PromptProductPurchase(player, id)
 end
 
--- Price text: Robux symbol + price from Config.PassInfo / ProductInfo.
 function UIKit.robux(price: number?): string
 	return price and ("\u{E002} " .. tostring(price)) or "\u{E002} Buy"
 end
@@ -3117,6 +3596,39 @@ function UIKit.letterbox(show: boolean)
 	end
 end
 
+-- Standard store builder: list of { kind = "pass"|"product", name, icon, badge }
+function UIKit.storeCards(content: Instance, list: { any })
+	for _, c in content:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	for i, entry in list do
+		local isPass = entry.kind == "pass"
+		local info = isPass and Config.PassInfo[entry.name] or Config.ProductInfo[entry.name]
+		if info then
+			local owned = isPass and player:GetAttribute("Pass_" .. entry.name)
+			UIKit.card(content, {
+				Title = info.Title,
+				Desc = info.Desc,
+				Price = owned and "OWNED" or UIKit.robux(info.Price),
+				Color = info.Color,
+				Order = i,
+				Icon = entry.icon,
+				Badge = (not owned) and entry.badge or nil,
+				State = owned and "owned" or "buy",
+				OnBuy = function()
+					if isPass then
+						UIKit.promptPass(entry.name)
+					else
+						UIKit.promptProduct(entry.name)
+					end
+				end,
+			})
+		end
+	end
+end
+
 return UIKit
 ]]></string>
           </Properties>
@@ -3124,7 +3636,7 @@ return UIKit
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="23">
+  <Item class="Workspace" referent="24">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="NeedsPivotMigration">false</bool>

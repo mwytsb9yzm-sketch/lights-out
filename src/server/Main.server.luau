@@ -18,17 +18,20 @@ local Monster = require(Server.Monster)
 -- thick haze that swallows the flashlight beam, strong bloom on practical lights.
 LightingKit.apply({
 	ClockTime = 0,
-	Brightness = 0.4,
-	Ambient = Color3.fromRGB(14, 16, 24),
-	OutdoorAmbient = Color3.fromRGB(26, 30, 46),
+	Brightness = 0.6,
+	-- dark but readable: players should always see wall shapes, never pure black
+	Ambient = Color3.fromRGB(24, 26, 38),
+	OutdoorAmbient = Color3.fromRGB(34, 38, 58),
 	EnvironmentDiffuseScale = 0.2,
 	EnvironmentSpecularScale = 0.6,
-	ExposureCompensation = 0.2,
+	ExposureCompensation = 0.4,
 	ShadowSoftness = 0.1,
 	Atmosphere = { Density = 0.42, Offset = 0, Color = Color3.fromRGB(40, 46, 60), Decay = Color3.fromRGB(10, 10, 18), Glare = 0, Haze = 2.6 },
 	Bloom = { Intensity = 1.2, Size = 30, Threshold = 1.2 },
 	Grade = { Brightness = 0, Contrast = 0.25, Saturation = -0.25, TintColor = Color3.fromRGB(220, 230, 255) },
 	Sky = { StarCount = 1500, MoonAngularSize = 14 },
+	-- Indoor map: sun/moon shadows are invisible under a roof but still cost a lot.
+	GlobalShadows = false,
 })
 
 -- Lobby: the one warm, safe-feeling room (contrast makes the facility colder).

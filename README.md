@@ -57,3 +57,10 @@ Lighting Technology is set to **Future** in the place file. Each zone's colour g
 - `src/server/MonetizationService.luau` handles game passes, developer products (with safe receipt processing) and timed boosts.
 - `src/server/MapKit.luau` and `LightingKit.luau` hold the world-building and lighting helpers.
 - `src/client/` has the HUD, shops, intro cinematic (`Cinematic.luau`) and UI kit (`UIKit.luau`).
+
+## v2 changes (graphics, UI and performance overhaul)
+
+- GlobalShadows off for the indoor map (big performance win); only some red emergency lights and your flashlight cast shadows. Shadow-casting parts cut from 611 to 154.
+- Ambient raised slightly so it's dark but readable. Two-tone corridor walls, posters, papers, chairs, bins, highlighted generators with hazard stripes, moonlight shaft at the exit.
+- New HUD: round chip, 6 generator pips that light up, battery/stamina bars, round thumb buttons for sprint/flashlight, monster sense meter, tile menu, store with badges.
+- Simulated headlessly against a mock Roblox engine: zero script errors, every button pressed, every game pass and product purchase checked (including duplicate receipts).
